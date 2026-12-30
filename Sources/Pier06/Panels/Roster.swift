@@ -1,0 +1,401 @@
+import AppKit
+import Pier06Core
+import SwiftUI
+
+final class Directory: ObservableObject {
+    @Published private(set) var snapshot = Snapshot()
+    @Published var selected: String?
+    @Published var concealed = false
+    @Published private(set) var showingToday = false
+    @Published var filter = MemberFilter.all
+    @Published var includeOffDuty = false
+    @Published var query = ""
+    @Published var searching = false
+    @Published var now = Date()
+    @Published var scrollRequest = UUID()
+    @Published private(set) var groupID: String?
+    private(set) var mode: EmployeeMode = .session
+    private(set) var groups = [String: EmployeeGroup]()
+    private var employees = [Agent]()
+    var group: EmployeeGroup? { groupID.flatMap { groups[$0] } }
+    var showingGroups: Bool { mode != .session && groupID == nil && filter == .all }
+    private(set) var actions: [String: String] = [:]
+    private(set) var present = Set<String>()
+    private(set) var queue = Set<String>()
+    var close: (() -> Void)?
+    var layout: (() -> Void)?
+    func update(_ scene: Studio) {
+        let switched = mode != scene.options.employeeMode
+        if switched || snapshot.agents != scene.snapshot.agents {
+            mode = scene.options.employeeMode
+            groups = scene.groups
+            employees = groups.values.map(\.employee).sorted {
+                if $0.holdsSeat != $1.holdsSeat { return $0.holdsSeat }
+                if $0.updated != $1.updated { return $0.updated > $1.updated }
+                return $0.id < $1.id
+            }
+            if switched || (groupID != nil && group == nil) {
+                groupID = nil
+                selected = nil
+                query = ""
+                includeOffDuty = false
+                scrollRequest = UUID()
+            }
+        }
+        actions = Dictionary(uniqueKeysWithValues: scene.actors.map { ($0.id, $0.subtitle) })
+        present = scene.seating.present
+        queue = Set(scene.seating.queue)
+        if concealed != scene.options.concealed {
+            query = ""
+            concealed = scene.options.concealed
+        }
+        if snapshot != scene.snapshot { snapshot = scene.snapshot }
+        now = scene.now
+    }
+    func select(_ member: String? = nil, filter: MemberFilter = .all, today: Bool = false) {
+        showingToday = today
+        query = ""
+        searching = false
+        self.filter = filter
+        groupID = member.flatMap { groups[$0] != nil ? $0 : nil }
+        selected = groupID == nil ? member : nil
+        includeOffDuty = member.map { !present.contains($0) } ?? false
+        scrollRequest = UUID()
+        layout?()
+    }
+    func count(_ kind: MemberFilter) -> Int {
+        if let group { return group.sessions.filter(kind.includes).count }
+        if mode != .session && kind == .all { return groups.count }
+        return snapshot.count(kind)
+    }
+    func label(_ a: Agent) -> String {
+        groups[a.id]?.label(concealed: concealed, mode: mode) ?? Display.shortProject(a, concealed: concealed)
+    }
+    func title(_ a: Agent) -> String { concealed ? "会话 #" + a.shortID : a.title }
+    func action(_ a: Agent) -> String { actions[a.id] ?? a.displayAction }
+    var rows: [Agent] {
+        let pool = showingGroups ? employees : (group?.sessions ?? snapshot.agents)
+        func matches(_ a: Agent) -> Bool {
+            [
+                label(a), title(a), action(a), a.shortID, a.source.rawValue, a.phase.rawValue, a.model,
+                concealed ? "" : a.name,
+            ].contains {
+                $0.localizedCaseInsensitiveContains(query)
+            }
+        }
+        return pool.filter { a in
+            guard filter.includes(a) else { return false }
+            return query.isEmpty || matches(a) || groups[a.id]?.sessions.contains(where: matches) == true
+        }
+    }
+}
+
+func c(_ ink: Ink) -> Color { Color(nsColor: color(ink)) }
+
+struct LinkStyle: ButtonStyle {
+    let active: Bool
+    var radius: CGFloat = 7
+    func makeBody(configuration: Configuration) -> some View {
+        Styled(content: configuration.label, active: active, radius: radius, pressed: configuration.isPressed)
+    }
+    private struct Styled<Content: View>: View {
+        let content: Content
+        let active: Bool
+        let radius: CGFloat
+        let pressed: Bool
+        @State private var hovered = false
+        var body: some View {
+            content
+                .contentShape(Rectangle())
+                .foregroundStyle(c(active ? jade : (hovered ? foam : mist)))
+                .background(
+                    c(active ? track : (pressed ? 0x42646b : 0x35525b)).opacity(
+                        active || hovered || pressed ? 1 : 0),
+                    in: RoundedRectangle(cornerRadius: radius)
+                )
+                .onHover { hovered = $0 }
+        }
+    }
+}
+struct SourceBadge: View {
+    let platform: Platform
+    var body: some View {
+        Text(platform.badge)
+            .font(.system(size: 10, weight: .heavy)).foregroundStyle(c(deep))
+            .frame(width: 14, height: 14).background(c(platform.ink), in: RoundedRectangle(cornerRadius: 3.5))
+    }
+}
+
+struct Roster: View {
+    @ObservedObject var model: Directory
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                if let group = model.group {
+                    Button { model.select() } label: {
+                        Image(systemName: "chevron.left").frame(width: 22, height: 25)
+                    }.buttonStyle(LinkStyle(active: false)).help("返回全部员工")
+                    Text(model.label(group.employee)).font(.system(size: 15, weight: .bold)).lineLimit(1)
+                    Text("\(group.sessions.count) 个会话").font(.system(size: 11)).foregroundStyle(c(mist))
+                    Text(rateLabel(group.rate(in: model.snapshot, mode: model.mode)))
+                        .font(.system(size: 12, weight: .bold)).foregroundStyle(c(jade))
+                } else {
+                    Text(model.showingToday ? "今日用量" : "工作室成员")
+                        .font(.system(size: 15, weight: .bold)).foregroundStyle(c(foam))
+                    if model.showingToday {
+                        Text("本地时间 00:00 至今").font(.system(size: 11)).foregroundStyle(c(mist))
+                    }
+                    if !model.showingToday {
+                        Text("\(model.present.count) 在场").font(.system(size: 11)).foregroundStyle(c(mist))
+                        if model.mode != .session { Text(model.mode.title).foregroundStyle(c(jade)) }
+                    }
+                }
+                if model.concealed {
+                    Image(systemName: "eye.slash").foregroundStyle(c(amber)).help("已隐藏项目、姓名和会话标题")
+                }
+                Spacer()
+                if !model.showingToday {
+                    Button {
+                        model.searching.toggle()
+                        if !model.searching { model.query = "" }
+                    } label: {
+                        Image(systemName: "magnifyingglass").frame(width: 25, height: 25)
+                    }.buttonStyle(LinkStyle(active: model.searching)).help("查找成员")
+                }
+                Button {
+                    model.close?()
+                } label: {
+                    Text("完成").foregroundStyle(c(jade)).padding(.horizontal, 8).frame(height: 25)
+                }.buttonStyle(LinkStyle(active: false)).keyboardShortcut(.cancelAction)
+            }
+            if model.showingToday { today } else { directory }
+        }
+        .font(.system(size: 12, weight: .medium))
+        .monospacedDigit()
+        .foregroundStyle(c(foam))
+        .padding(.vertical, 10).padding(.horizontal, 13)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(c(sea), in: RoundedRectangle(cornerRadius: 13))
+        .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(c(trim), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 14).inset(by: -0.9).stroke(c(edge), lineWidth: 1.5))
+        .padding(2)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private var directory: some View {
+        let rows = model.rows
+        let split = model.mode == .session || model.showingGroups
+        let on = split ? rows.filter { model.present.contains($0.id) } : rows
+        let off = split ? rows.filter { !model.present.contains($0.id) } : []
+        return VStack(spacing: 5) {
+            HStack(spacing: 2) {
+                ForEach(MemberFilter.allCases, id: \.self) { kind in
+                    let n = model.count(kind)
+                    if kind != .failure || n > 0 || model.filter == .failure {
+                        Button {
+                            model.filter = kind
+                            model.selected = nil
+                            model.includeOffDuty = false
+                            model.scrollRequest = UUID()
+                            if model.mode != .session { model.layout?() }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Text(kind == .all && model.mode != .session && model.group == nil ? "员工" : kind.rawValue)
+                                Text(String(n)).fontWeight(.bold)
+                            }.frame(maxWidth: .infinity, minHeight: 28)
+                        }.buttonStyle(LinkStyle(active: model.filter == kind))
+                    }
+                }
+            }
+            if model.searching {
+                HStack(spacing: 4) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(c(mist))
+                    TextField(model.concealed ? "搜索来源、编号、动作或模型" : "搜索项目、会话、动作或模型", text: $model.query)
+                        .textFieldStyle(.plain)
+                    if !model.query.isEmpty {
+                        Button {
+                            model.query = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                        }.buttonStyle(.plain)
+                    }
+                }.padding(7).background(c(deep), in: RoundedRectangle(cornerRadius: 8))
+            }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        Color.clear.frame(height: 1).id("top")
+                        if rows.isEmpty {
+                            Text(emptyReason).foregroundStyle(c(mist)).padding(.vertical, 25)
+                        }
+                        ForEach(on) { a in row(a, offDuty: false).id(a.id) }
+                        if !off.isEmpty {
+                            if model.filter == .all && model.query.isEmpty {
+                                Button {
+                                    model.includeOffDuty.toggle()
+                                    if model.includeOffDuty { model.layout?() }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: model.includeOffDuty ? "chevron.down" : "chevron.right")
+                                            .font(.system(size: 10, weight: .bold))
+                                        Text("已下班")
+                                        Text("\(off.count)")
+                                        Spacer()
+                                    }.padding(.horizontal, 6).frame(height: 32)
+                                }.buttonStyle(LinkStyle(active: false))
+                            }
+                            if model.includeOffDuty || model.filter != .all || !model.query.isEmpty {
+                                ForEach(off) { a in row(a, offDuty: true).id(a.id) }
+                            }
+                        }
+                    }
+                }
+                .scrollIndicators(.automatic)
+                .onAppear {
+                    if let id = model.selected { DispatchQueue.main.async { proxy.scrollTo(id, anchor: .center) } }
+                }
+                .onChange(of: model.scrollRequest) { _, _ in
+                    DispatchQueue.main.async {
+                        proxy.scrollTo(model.selected ?? "top", anchor: model.selected == nil ? .top : .center)
+                    }
+                }
+            }
+        }
+    }
+    private var emptyReason: String {
+        if !model.query.isEmpty { return "没有匹配的成员" }
+        if model.filter == .all {
+            if model.snapshot.metrics.platforms.isEmpty { return "请在菜单栏的「接入与角色」选择客户端" }
+            return model.snapshot.feeds.values.contains(.ready) ? "暂时没有成员" : "尚未读取到会话，可在「设置 → 客户端」查看来源状态"
+        }
+        switch model.filter {
+        case .waiting: return "目前没有需要确认的任务"
+        case .failure: return "目前没有异常"
+        case .collaboration: return "目前没有协作任务"
+        default: return "目前没有正在工作的主任务"
+        }
+    }
+    @ViewBuilder private func row(_ a: Agent, offDuty: Bool) -> some View {
+        if let group = model.groups[a.id] {
+            Button { model.select(a.id) } label: {
+                HStack(spacing: 7) {
+                    SourceBadge(platform: a.source.platform)
+                    Text(model.label(a)).fontWeight(.semibold).lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text("\(group.sessions.count) 会话").foregroundStyle(c(mist))
+                    if group.waiting > 0 { Text("\(group.waiting) 待确认").foregroundStyle(c(amber)) }
+                    if group.failures > 0 { Text("\(group.failures) 异常").foregroundStyle(c(scarlet)) }
+                    if group.running > 0 {
+                        Text("\(group.running) 工作中").foregroundStyle(c(jade))
+                    } else if group.alert == nil {
+                        Text(offDuty ? "已下班" : a.phase.rawValue).foregroundStyle(c(mist))
+                    }
+                    Text(rateLabel(group.rate(in: model.snapshot, mode: model.mode)))
+                        .frame(minWidth: 58, alignment: .trailing)
+                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
+                }.padding(.horizontal, 7).frame(minHeight: 38)
+            }.buttonStyle(LinkStyle(active: false))
+            c(track).opacity(0.55).frame(height: 0.65)
+        } else {
+            member(a, offDuty: offDuty)
+        }
+    }
+    private func member(_ a: Agent, offDuty: Bool) -> some View {
+        let expanded = model.selected == a.id
+        let state =
+            offDuty && a.phase != .failed
+            ? "下班" : (a.phase == .busy ? (a.isChild ? "协作" : "主任务") : a.phase.rawValue)
+        let tone = a.phase == .busy && a.isChild ? Ink(0xa0d9ff) : a.phase.tint
+        return VStack(spacing: 0) {
+            Button {
+                model.selected = expanded ? nil : a.id
+                if !expanded { model.scrollRequest = UUID() }
+            } label: {
+                HStack(spacing: 8) {
+                    HStack(spacing: 5) {
+                        SourceBadge(platform: a.source.platform)
+                        Text(model.label(a)).fontWeight(.semibold).foregroundStyle(c(foam)).lineLimit(1)
+                    }.frame(width: 77, alignment: .leading)
+                    Text(model.title(a)).font(.system(size: 13, weight: .medium)).foregroundStyle(c(foam))
+                        .lineLimit(expanded ? nil : 2).multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true).frame(
+                            maxWidth: .infinity, alignment: .leading)
+                    Text(offDuty && a.phase != .failed ? "已离开" : model.action(a)).font(.system(size: 11.5))
+                        .lineLimit(1).frame(width: 86, alignment: .leading)
+                    HStack(spacing: 5) {
+                        Circle().fill(c(tone)).frame(width: 6, height: 6)
+                        Text(state).foregroundStyle(c(tone)).fontWeight(.semibold)
+                    }.frame(width: 50, alignment: .leading)
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right").font(
+                        .system(size: 10, weight: .bold)
+                    ).frame(width: 10)
+                }.padding(.horizontal, 7).padding(.vertical, 4).frame(minHeight: 34)
+            }.buttonStyle(LinkStyle(active: false))
+            if expanded { facts(a, offDuty: offDuty) }
+            c(track).opacity(0.55).frame(height: 0.65)
+        }.background(expanded ? c(panelTop) : .clear, in: RoundedRectangle(cornerRadius: 7))
+    }
+
+    private func facts(_ a: Agent, offDuty: Bool) -> some View {
+        let time = a.durations(at: model.now)
+        let data = model.snapshot.metrics
+        let own = data.members[a.id] ?? (model.snapshot.shownRate(a.source.platform) == nil ? nil : Rate())
+        let identity =
+            model.concealed
+            ? [a.source.rawValue, "#" + a.shortID] : [a.source.rawValue, a.project, a.name, "#" + a.shortID]
+        let extra = model.queue.contains(a.id) ? "等座中" : (a.isChild ? "临时协作" : (offDuty ? "已下班" : ""))
+        return VStack(alignment: .leading, spacing: 7) {
+            c(track).frame(height: 0.65)
+            Text((identity + [extra]).filter { !$0.isEmpty }.joined(separator: "  ·  "))
+                .foregroundStyle(c(mist)).font(.system(size: 11)).lineLimit(3)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    fact("模型", a.model.isEmpty ? "--" : a.model)
+                    Spacer(minLength: 1)
+                    fact("工作", Display.duration(time.working))
+                    if let wait = time.waiting { fact("等待", Display.duration(wait)) }
+                    fact("速度", rateLabel(own), accent: jade)
+                }.fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 6) {
+                    fact("模型", a.model.isEmpty ? "--" : a.model)
+                    HStack(spacing: 12) {
+                        fact("工作", Display.duration(time.working))
+                        if let wait = time.waiting { fact("等待", Display.duration(wait)) }
+                        fact("速度", rateLabel(own), accent: jade)
+                    }
+                }
+            }
+        }.padding(.horizontal, 8).padding(.bottom, 10).frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private func fact(_ title: String, _ value: String, accent: Ink = foam) -> some View {
+        HStack(spacing: 4) {
+            Text(title).foregroundStyle(c(mist)).font(.system(size: 11))
+            Text(value).foregroundStyle(c(accent)).font(.system(size: 12, weight: .semibold))
+        }.lineLimit(2)
+    }
+    private func rateLabel(_ rate: Rate?) -> String {
+        Display.speed(rate) + " tok/s"
+    }
+
+    private var today: some View {
+        let metrics = model.snapshot.metrics
+        return ScrollView {
+            VStack(spacing: 0) {
+                DailyUsageTable(snapshot: model.snapshot)
+                if !metrics.pending.isEmpty { note("正在汇总今日用量…", color: amber) }
+                if !metrics.incomplete.isEmpty {
+                    let names = metrics.incomplete.map(\.displayName).sorted().joined(separator: "、")
+                    note(names + " 部分用量记录不可读，合计仅含已读取的记录。", color: amber)
+                }
+            }
+        }
+    }
+
+    private func note(_ value: String, color: Ink = mist) -> some View {
+        Text(value).font(.system(size: 11)).foregroundStyle(c(color)).frame(
+            maxWidth: .infinity, alignment: .leading
+        )
+        .padding(.horizontal, 7).padding(.vertical, 6)
+    }
+}

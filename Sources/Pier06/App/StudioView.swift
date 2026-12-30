@@ -1,0 +1,425 @@
+import AppKit
+import Pier06Core
+
+/// 静态海岛、动画和读数分别由窗口合成器缓存，文字与背景不参与逐帧重绘。
+private final class Canvas: NSView {
+    enum Part { case background, tags, animation, wall, dock, tooltip }
+    let scene: Studio
+    let part: Part
+    init(_ scene: Studio, _ part: Part) {
+        self.scene = scene
+        self.part = part
+        super.init(frame: CGRect(origin: .zero, size: scene.layout.size))
+        if part == .background || part == .animation { autoresizingMask = [.width, .height] }
+        wantsLayer = true
+        setAccessibilityElement(false)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override var isFlipped: Bool { true }
+    override var isOpaque: Bool { false }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    func fit(_ rect: CGRect) {
+        guard frame != rect else { return }
+        frame = rect
+        bounds = rect
+        needsDisplay = true
+    }
+    override func draw(_ dirtyRect: NSRect) {
+        switch part {
+        case .background: paint(scene.art.background, in: scene.layout.room)
+        case .tags: scene.drawTags()
+        case .animation: scene.drawActors(compositeWater: true)
+        case .wall: scene.drawMonitor()
+        case .dock: scene.drawDock()
+        case .tooltip: scene.drawTooltip()
+        }
+    }
+}
+
+/// 视图边界取整，钟面仍按原稿坐标居中。更新指针只需重画这块小画布。
+private final class ClockFace: NSView {
+    private var dial = CGRect.zero
+    private var time: WallClock?
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func update(_ scene: Studio) {
+        let box = scene.layout.convert(WallClock.bounds)
+        let value = scene.wallClock
+        guard box != dial || value != time || frame != box.integral else { return }
+        dial = box
+        time = value
+        if frame != box.integral { frame = box.integral }
+        needsDisplay = true
+    }
+    override func draw(_ dirtyRect: NSRect) {
+        time?.draw(in: dial.offsetBy(dx: -frame.minX, dy: -frame.minY))
+    }
+}
+
+final class StudioView: NSView {
+    let scene: Studio
+    private(set) var resetPanel: NSPanel?
+    private(set) var monitorPanel: NSPanel?
+    var action: ((Target) -> Void)?
+    var onMove: (() -> Void)?
+    private var start: (mouse: CGPoint, window: CGPoint)?
+    private var dragged = false
+    private var tracker: NSTrackingArea?
+    private let picture: Canvas
+    private let clockFace = ClockFace(frame: .zero)
+    private let tags: Canvas
+    private let animation: Canvas
+    private let wall: Canvas
+    private let dock: Canvas
+    private let tooltip: Canvas
+    private var lastSeats = [Studio.SeatLabel?]()
+    private var lastCounts = [Int]()
+    private var lastReadable = false
+    private var lastSpeed = ""
+    private var lastLive = false
+    private var lastTip: Studio.Tooltip?
+    private var lastHover = Target.background
+    private var tickTimer: Timer?
+    private var lastUptime: TimeInterval = 0
+    var animating: Bool { tickTimer != nil }
+    // Adapted from Agent Speed v1.13.2 OrbWindowVisibilityMonitor. The two notifications can overlap.
+    private var screensAsleep = false
+    private var sessionInactive = false
+    var displayActive: Bool { !screensAsleep && !sessionInactive }
+
+    func visibilityChanged(_ name: Notification.Name) {
+        let before = displayActive
+        switch name {
+        case NSWorkspace.screensDidSleepNotification: screensAsleep = true
+        case NSWorkspace.screensDidWakeNotification: screensAsleep = false
+        case NSWorkspace.sessionDidResignActiveNotification: sessionInactive = true
+        case NSWorkspace.sessionDidBecomeActiveNotification: sessionInactive = false
+        default: return
+        }
+        guard before != displayActive else { return }
+        isHidden = !displayActive
+        scheduleAnimation()
+    }
+
+    private var visible: Bool {
+        displayActive && window?.isVisible == true && window?.occlusionState.contains(.visible) == true
+    }
+
+    var shouldAnimate: Bool {
+        visible && !scene.options.reduced
+    }
+
+    override var isFlipped: Bool { true }
+    override var isOpaque: Bool { false }
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    init(scene: Studio) {
+        self.scene = scene
+        picture = Canvas(scene, .background)
+        tags = Canvas(scene, .tags)
+        animation = Canvas(scene, .animation)
+        wall = Canvas(scene, .wall)
+        dock = Canvas(scene, .dock)
+        tooltip = Canvas(scene, .tooltip)
+        super.init(frame: CGRect(origin: .zero, size: scene.layout.size))
+        wantsLayer = true
+        autoresizingMask = [.width, .height]
+        clockFace.wantsLayer = true
+        clockFace.setAccessibilityElement(false)
+        clockFace.update(scene)
+        updateReadouts(force: true)
+        for canvas in [picture, clockFace, tags, animation, wall, dock, tooltip] { addSubview(canvas) }
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel(StudioBrand.title + "，打开成员列表")
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func accessibilityPerformPress() -> Bool {
+        action?(.members(.all))
+        return true
+    }
+
+    // 墙屏、码头和浮框只占各自的区域。速度变化不再重绘六块工位牌。
+    private func updateReadouts(force: Bool = false) {
+        let force = force || lastHover != scene.hover
+        lastHover = scene.hover
+        let layout = scene.layout
+        tags.fit(layout.convert(Stage.apronBounds).inset(-1).integral)
+        wall.fit(layout.wall.inset(-2).integral)
+        dock.fit(layout.dock.inset(-3).integral)
+        let seats = scene.seatLabels
+        if force || seats != lastSeats {
+            lastSeats = seats
+            tags.needsDisplay = true
+        }
+        let snapshot = scene.snapshot
+        let counts = layout.status.map { snapshot.count($0.0) }
+        let readable = snapshot.metrics.platforms.contains(where: snapshot.readable)
+        if force || counts != lastCounts || readable != lastReadable {
+            lastCounts = counts
+            lastReadable = readable
+            dock.needsDisplay = true
+        }
+        let rate = scene.options.showTotal ? snapshot.shownRate() : nil
+        let speed = Display.speed(rate)
+        let live = (rate?.value ?? 0) > 0
+        if force || speed != lastSpeed || live != lastLive {
+            lastSpeed = speed
+            lastLive = live
+            wall.needsDisplay = true
+        }
+        let tip = scene.tooltip
+        if force || tip != lastTip {
+            lastTip = tip
+            tooltip.isHidden = tip == nil
+            tooltip.fit(tip?.box.inset(-3).integral ?? .zero)
+            tooltip.needsDisplay = tip != nil
+        }
+    }
+
+    func repaint(background: Bool = false) {
+        guard displayActive else { return }
+        if background {
+            picture.needsDisplay = true
+            clockFace.update(scene)
+        }
+        animation.needsDisplay = true
+        updateReadouts(force: true)
+        syncBoards()
+    }
+    // 小窗挂在工作室上方，跟随拖动和层级。收起时移除，工作室本身不伸缩。
+    func syncBoards() {
+        if let window, window.isVisible, scene.showsResets || scene.showsMonitor {
+            scene.placeBoards(in: window.screen.map { convert(window.convertFromScreen($0.visibleFrame), from: nil) })
+        }
+        resetPanel = sync(resetPanel, kind: .clock, visible: scene.showsResets)
+        monitorPanel = sync(monitorPanel, kind: .monitor, visible: scene.showsMonitor)
+    }
+
+    private func sync(_ existing: NSPanel?, kind: BoardKind, visible: Bool) -> NSPanel? {
+        guard let window, window.isVisible, visible else {
+            if let panel = existing {
+                panel.parent?.removeChildWindow(panel)
+                panel.orderOut(nil)
+            }
+            return nil
+        }
+        let rect = window.convertToScreen(convert(kind.frame(in: scene), to: nil))
+        let panel: NSPanel
+        if let existing {
+            panel = existing
+        } else {
+            panel = NSPanel(contentRect: rect, styleMask: [.borderless, .nonactivatingPanel],
+                            backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            panel.hidesOnDeactivate = false
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
+            panel.hasShadow = false
+            panel.acceptsMouseMovedEvents = true
+            panel.collectionBehavior = [.ignoresCycle, .fullScreenNone]
+            panel.contentView = BoardView(studio: self, kind: kind)
+        }
+        panel.ignoresMouseEvents = window.ignoresMouseEvents
+        if panel.level != window.level { panel.level = window.level }
+        if panel.frame != rect { panel.setFrame(rect, display: false) }
+        if panel.parent !== window { window.addChildWindow(panel, ordered: .above) }
+        panel.contentView?.needsDisplay = true
+        return panel
+    }
+    func receive(_ snapshot: Snapshot, at date: Date = Date()) {
+        let room = scene.layout.room
+        let lighting = scene.lighting
+        let previous = scene.snapshot.agents
+        scene.update(snapshot, at: date)
+        setAccessibilityValue("\(snapshot.running) 工作中，\(snapshot.waiting) 待确认，\(snapshot.count(.failure)) 异常")
+        guard displayActive else { return }
+        guard visible else {
+            // The parent may be covered while its pinned cards are still visible.
+            if resetPanel != nil || monitorPanel != nil { syncBoards() }
+            return
+        }
+        if room != scene.layout.room || lighting != scene.lighting {
+            repaint(background: true)
+        } else {
+            refreshClockFace()
+            updateReadouts()
+            syncBoards()
+            if !animating && previous != snapshot.agents { animation.needsDisplay = true }
+        }
+    }
+    func advanceClock(_ date: Date) {
+        let lighting = scene.lighting
+        let changed = scene.advanceClock(date)
+        if changed || lighting != scene.lighting {
+            if visible { repaint(background: lighting != scene.lighting) } else if displayActive { syncBoards() }
+        } else if displayActive && scene.options.showAverage && monitorPanel?.occlusionState.contains(.visible) == true {
+            // 没有新输出时，平均值的分母仍随原有挂钟增加。
+            monitorPanel?.contentView?.needsDisplay = true
+        }
+        refreshClockFace()
+    }
+    private func refreshClockFace() {
+        if displayActive && window?.occlusionState.contains(.visible) == true { clockFace.update(scene) }
+    }
+    func scheduleAnimation() {
+        tickTimer?.invalidate()
+        tickTimer = nil
+        if !visible { scene.releaseDrawingCaches() }
+        guard displayActive else { return }
+        if visible { repaint(background: true) } else { syncBoards() }
+        guard shouldAnimate else { return }
+        lastUptime = ProcessInfo.processInfo.systemUptime
+        let interval = ProcessInfo.processInfo.isLowPowerModeEnabled ? 0.2 : 0.1
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            let now = ProcessInfo.processInfo.systemUptime
+            if self.scene.advance(min(0.35, max(0, now - self.lastUptime))) {
+                self.updateReadouts()
+            }
+            self.lastUptime = now
+            self.animation.needsDisplay = true
+        }
+        timer.tolerance = interval * 0.15
+        RunLoop.main.add(timer, forMode: .common)
+        tickTimer = timer
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracker { removeTrackingArea(tracker) }
+        let area = NSTrackingArea(
+            rect: bounds, options: [.activeAlways, .mouseMoved, .mouseEnteredAndExited, .inVisibleRect],
+            owner: self, userInfo: nil)
+        addTrackingArea(area)
+        tracker = area
+    }
+
+    private func location(_ event: NSEvent) -> CGPoint {
+        var point = event.locationInWindow
+        if let source = event.window, let window, source !== window {
+            point = window.convertPoint(fromScreen: source.convertPoint(toScreen: point))
+        }
+        return convert(point, from: nil)
+    }
+
+    override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
+
+    override func mouseMoved(with event: NSEvent) {
+        let point = location(event)
+        let target = scene.target(point)
+        scene.pointer = point
+        if scene.hover != target {
+            scene.hover = target
+            repaint()
+        }
+        switch target {
+        case .background, .clock, .resetCard, .monitor, .monitorCard: NSCursor.openHand.set()
+        default: NSCursor.pointingHand.set()
+        }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        // 在挂钟和子窗口之间移动会先收到一次退出，不能在进入图钉前收起。
+        let point = location(event)
+        if (scene.showsResets && scene.resetCard.hit(point, visible: true) != nil)
+            || (scene.showsMonitor && scene.monitorCard.hit(point, visible: true) != nil) {
+            mouseMoved(with: event)
+            return
+        }
+        NSCursor.arrow.set()
+        scene.pointer = nil
+        scene.hover = .background
+        repaint()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let window else { return }
+        if event.modifierFlags.contains(.control) {
+            rightMouseDown(with: event)
+            return
+        }
+        start = (NSEvent.mouseLocation, window.frame.origin)
+        dragged = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let start, let window else { return }
+        let mouse = NSEvent.mouseLocation
+        let dx = mouse.x - start.mouse.x
+        let dy = mouse.y - start.mouse.y
+        if hypot(dx, dy) > 3 { dragged = true }
+        guard dragged else { return }
+        NSCursor.closedHand.set()
+        window.setFrameOrigin(CGPoint(x: start.window.x + dx, y: start.window.y + dy))
+        syncBoards()
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard start != nil else { return }
+        start = nil
+        mouseMoved(with: event)
+        if dragged {
+            onMove?()
+            return
+        }
+        action?(scene.target(location(event)))
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        start = nil
+        dragged = false
+        guard let menu = menu(for: event) else { return }
+        NSMenu.popUpContextMenu(menu, with: event, for: self)
+    }
+}
+
+private enum BoardKind {
+    case clock, monitor
+    func frame(in scene: Studio) -> CGRect {
+        self == .clock ? scene.resetCard.frame : scene.monitorCard.frame
+    }
+}
+
+/// 两块浮窗共享拖动、右键和坐标换算，不监听其他应用的鼠标。
+private final class BoardView: NSView {
+    private weak var studio: StudioView?
+    private let kind: BoardKind
+    override var isFlipped: Bool { true }
+
+    init(studio: StudioView, kind: BoardKind) {
+        self.studio = studio
+        self.kind = kind
+        super.init(frame: CGRect(origin: .zero, size: kind.frame(in: studio.scene).size))
+        autoresizingMask = [.width, .height]
+        addTrackingArea(NSTrackingArea(rect: .zero,
+            options: [.activeAlways, .mouseMoved, .mouseEnteredAndExited, .inVisibleRect], owner: self, userInfo: nil))
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel(kind == .clock ? "固定或取消固定额度与重置时间" : "固定或取消固定数据大屏")
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func accessibilityPerformPress() -> Bool {
+        studio?.action?(kind == .clock ? .resetPin : .monitorPin)
+        return true
+    }
+    override func draw(_ dirtyRect: NSRect) {
+        guard let scene = studio?.scene else { return }
+        let rect = kind.frame(in: scene)
+        NSGraphicsContext.pen.translateBy(x: -rect.minX, y: -rect.minY)
+        if kind == .clock { scene.drawResetCard() } else { scene.drawMonitorCard() }
+    }
+    override func mouseEntered(with event: NSEvent) { studio?.mouseMoved(with: event) }
+    override func mouseMoved(with event: NSEvent) { studio?.mouseMoved(with: event) }
+    override func mouseExited(with event: NSEvent) { studio?.mouseExited(with: event) }
+    override func mouseDown(with event: NSEvent) { studio?.mouseDown(with: event) }
+    override func mouseDragged(with event: NSEvent) { studio?.mouseDragged(with: event) }
+    override func mouseUp(with event: NSEvent) { studio?.mouseUp(with: event) }
+    override func rightMouseDown(with event: NSEvent) { studio?.rightMouseDown(with: event) }
+}

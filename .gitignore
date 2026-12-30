@@ -1,0 +1,12 @@
+# macOS and Swift build products
+.DS_Store
+/.build/
+/.swiftpm/
+xcuserdata/
+/build/
+/tmp/
+
+# Local notes, image prompts and third-party references
+/.planning/
+/Artwork/Characters/References/
+/Artwork/Prompts/

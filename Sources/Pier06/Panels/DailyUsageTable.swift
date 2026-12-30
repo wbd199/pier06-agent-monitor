@@ -1,0 +1,105 @@
+import Pier06Core
+import SwiftUI
+
+struct UsagePage {
+    static let size = 2
+    let sources: ArraySlice<Platform>
+    let index: Int
+    let count: Int
+
+    init(_ platforms: [Platform], page: Int) {
+        let count = max(1, (platforms.count + Self.size - 1) / Self.size)
+        self.count = count
+        index = min(count - 1, max(0, page))
+        sources = platforms.dropFirst(index * Self.size).prefix(Self.size)
+    }
+}
+
+struct DailyUsageTable: View {
+    let snapshot: Snapshot
+    @State private var index = 0
+
+    private var page: UsagePage { UsagePage(snapshot.metrics.platforms, page: index) }
+
+    var body: some View {
+        let page = page
+        let columns = page.sources.map { snapshot.shownUsage($0) } + [snapshot.shownUsage()]
+        return VStack(spacing: 0) {
+            if page.count > 1 {
+                HStack(spacing: 6) {
+                    Text("全部合计包含所有已选来源")
+                    Spacer()
+                    arrow(-1, page)
+                    Text("\(page.index + 1) / \(page.count)")
+                    arrow(1, page)
+                }.font(.system(size: 11)).foregroundStyle(c(mist)).frame(height: 30)
+            }
+            HStack(spacing: 5) {
+                Text("Token").frame(width: 84, alignment: .leading)
+                ForEach(page.sources, id: \.self) { source in
+                    HStack(spacing: 5) {
+                        SourceBadge(platform: source)
+                        Text(source.displayName).lineLimit(1).minimumScaleFactor(0.7)
+                    }.frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                Text(page.count > 1 ? "全部合计" : "合计").foregroundStyle(c(jade))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .font(.system(size: 12, weight: .semibold))
+            .padding(.horizontal, 8).frame(height: 30)
+            c(track).frame(height: 1)
+            row("输入", \.input, columns)
+            row("缓存读取", \.cacheRead, columns, detail: true)
+            row("缓存写入", \.cacheWrite, columns, detail: true)
+            c(track).frame(height: 1).padding(.top, 5)
+            row("输出", \.output, columns, color: amber)
+            row("推理", \.reasoning, columns, detail: true)
+            row("总用量", \.total, columns, color: jade)
+                .background(c(panelTop), in: RoundedRectangle(cornerRadius: 7)).padding(.top, 7)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("总用量 = 输入 + 输出。输入已含缓存，输出已含推理。")
+                Text("-- 表示未提供数据，* 表示仅汇总了部分记录。")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .font(.system(size: 11)).foregroundStyle(c(mist))
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 7).padding(.top, 10)
+        }
+        .onChange(of: snapshot.metrics.platforms) { _, _ in index = 0 }
+    }
+
+    private func arrow(_ offset: Int, _ page: UsagePage) -> some View {
+        let target = page.index + offset
+        let enabled = (0..<page.count).contains(target)
+        return Button { index = target } label: {
+            Image(systemName: offset > 0 ? "chevron.right" : "chevron.left")
+                .frame(width: 24, height: 24)
+        }
+        .buttonStyle(LinkStyle(active: false))
+        .disabled(!enabled).opacity(enabled ? 1 : 0.35)
+        .help(offset > 0 ? "下一组来源" : "上一组来源")
+    }
+
+    private func row(_ title: String, _ field: KeyPath<DailyUsage, TokenSum>, _ columns: [DailyUsage?],
+                     detail: Bool = false, color: Ink = foam) -> some View {
+        HStack(spacing: 5) {
+            HStack(spacing: 5) {
+                if detail { Image(systemName: "arrow.turn.down.right").font(.system(size: 9)) }
+                Text(title)
+            }.frame(width: 84, alignment: .leading)
+            ForEach(columns.indices, id: \.self) { i in
+                let amount = columns[i]?[keyPath: field]
+                let value = Display.number(amount?.value)
+                let partial = amount?.partial == true
+                Text(value + (partial ? "*" : ""))
+                    .lineLimit(1).minimumScaleFactor(0.65)
+                    .foregroundStyle(c(amount?.value == nil || detail ? mist : color))
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
+                    .help(partial ? "仅统计了提供此项的记录" : (amount?.value == nil ? "暂无此项数据" : value + " tok"))
+            }
+        }
+        .font(.system(size: detail ? 11.5 : 13, weight: detail ? .medium : .bold))
+        .foregroundStyle(c(detail ? mist : color))
+        .padding(.horizontal, 8).frame(height: detail ? 24 : 32)
+    }
+}

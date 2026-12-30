@@ -1,0 +1,604 @@
+import AppKit
+import Pier06Core
+import SwiftUI
+
+/// 不激活应用的面板只在用户点击时前移，保持普通层级和其他应用的键盘焦点。
+private class StudioPanel: NSPanel {
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown && level == .normal && !ignoresMouseEvents {
+            orderFrontRegardless()
+        }
+        super.sendEvent(event)
+    }
+}
+
+private final class DetailPanel: StudioPanel {
+    override var canBecomeKey: Bool { true }
+    override func cancelOperation(_ sender: Any?) { orderOut(nil) }
+    override func performClose(_ sender: Any?) { orderOut(nil) }
+}
+
+final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
+    let directory = Directory()
+    private var reader: Reader?
+    let prefs: PreferenceStore
+    let menu = NSMenu()
+    private let contextMenu = NSMenu()
+    private var status: NSStatusItem!
+    var island: NSPanel!
+    var view: StudioView!
+    var roster: NSPanel?
+    private(set) var settingsPanel: SettingsPanel?
+    let settings: StudioSettings
+    let updates = AppUpdates()
+    let selection: ConnectionState
+    private var monitor: Monitor?
+    private var clock: Timer?
+    private var antigravityRunning = false
+    private var lastRequest: (Bool, Bool)?
+    private let verify: Bool
+    private var scene: Studio { view.scene }
+    private var size: CGFloat { CGFloat(prefs.integer(forKey: "width")) }
+    private var lastWardrobe = [String: Int]()
+    private var lastSeats = [EmployeeMode: [String]]()
+    private var lastFocus: QuotaFocus?
+    private var positions = [String: StudioPosition]()
+
+    init(plan: ConnectionPlan, verify: Bool) {
+        reader = verify ? nil : Reader(keepRecent: true, plan: plan)
+        selection = ConnectionState(plan: plan, preview: verify)
+        self.verify = verify
+        prefs = verify ? MemoryPreferences() : UserDefaults.standard
+        let preview = verify ? Daylight(prefs, locator: { nil }, clock: { Sample().date }) : nil
+        settings = StudioSettings(prefs, daylight: preview)
+        super.init()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let art: Artwork
+        do { art = try Artwork() } catch {
+            FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+            NSApp.terminate(nil)
+            return
+        }
+        settings.onChange = { [weak self] in
+            self?.applyPreferences()
+            self?.constrainAndSave()
+        }
+        selection.onChange = { [weak self] next in
+            guard let self else { return }
+            next.save(self.prefs)
+            self.monitor?.configure(next)
+        }
+        status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        status.button?.image = NSImage(systemSymbolName: "cat.fill", accessibilityDescription: StudioBrand.title)
+        status.button?.setAccessibilityLabel(StudioBrand.title)
+        status.button?.imagePosition = .imageLeading
+        status.button?.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        status.menu = menu
+        menu.delegate = self
+
+        if let data = prefs.data(forKey: "displayPositions"),
+            let saved = try? JSONDecoder().decode([String: StudioPosition].self, from: data) {
+            positions = saved
+        }
+        let screen = savedScreen()
+        let sample = verify ? Sample() : nil
+        lastWardrobe = prefs.dictionary(forKey: "appearance") as? [String: Int] ?? [:]
+        for mode in EmployeeMode.allCases { lastSeats[mode] = prefs.stringArray(forKey: mode.seatsKey) }
+        if let raw = prefs.string(forKey: "lastPlatform"), let platform = Platform(rawValue: raw),
+            let group = prefs.string(forKey: "lastGroup")
+        {
+            lastFocus = QuotaFocus(platform: platform, group: group)
+        }
+        let seats = sample?.seating ?? Seating(remembered: lastWardrobe, savedSeats: lastSeats[.session] ?? [])
+        let room = Studio(art: art, seating: seats, focus: lastFocus, seatHistory: lastSeats)
+        room.choreography.initialScene = sample?.positions ?? [:]
+        room.configure(options: DisplayOptions(prefs), width: size, maxSize: screen.visibleFrame.size)
+        let bounds = initialFrame(screen, size: room.layout.size)
+        island = StudioPanel(
+            contentRect: bounds, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        island.title = StudioBrand.name
+        island.isOpaque = false
+        island.backgroundColor = .clear
+        island.hasShadow = false
+        island.isReleasedWhenClosed = false
+        island.becomesKeyOnlyIfNeeded = true
+        island.hidesOnDeactivate = false
+        island.acceptsMouseMovedEvents = true
+        view = StudioView(scene: room)
+        // A launch during sleep will not receive the earlier screensDidSleep notification.
+        if !verify, !NSScreen.screens.isEmpty, NSScreen.screens.allSatisfy({ screen in
+            guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+                else { return false }
+            return CGDisplayIsAsleep(number.uint32Value) != 0
+        }) {
+            view.visibilityChanged(NSWorkspace.screensDidSleepNotification)
+        }
+        settings.daylight.onChange = { [weak self] schedule in
+            guard let self else { return }
+            self.scene.solarDay = schedule
+            self.view.repaint(background: true)
+        }
+        settings.daylight.refresh()
+        contextMenu.delegate = self
+        contextMenu.allowsContextMenuPlugIns = false
+        view.menu = contextMenu
+        island.contentView = view
+        view.action = { [weak self] target in self?.act(target) }
+        view.onMove = { [weak self] in self?.constrainAndSave(chosen: true) }
+        directory.close = { [weak self] in self?.hideRoster() }
+        directory.layout = { [weak self] in self?.resizeRoster() }
+        island.delegate = self
+        applyPreferences()
+        island.orderFrontRegardless()
+        view.scheduleAnimation()
+        constrainAndSave()
+        menuNeedsUpdate(menu)
+        menuNeedsUpdate(contextMenu)
+        registerObservers()
+        if let sample {
+            receive(sample.snapshot, at: sample.date)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.verifyWindow() }
+        } else if let reader {
+            updates.onReminder = { [weak self] in
+                guard let self else { return }
+                self.updateStatus(self.scene.snapshot)
+            }
+            updates.start()
+            self.reader = nil
+            let listener = Monitor(reader: reader) { [weak self] next in self?.receive(next) }
+            monitor = listener
+            listener.start(displayActive: view.displayActive)
+            appsChanged()
+            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.clockTick() }
+            timer.fireDate = Date(timeIntervalSince1970: floor(Date().timeIntervalSince1970) + 1)
+            timer.tolerance = 0.14
+            clock = timer
+            if !view.displayActive { timer.fireDate = .distantFuture }
+            RunLoop.main.add(timer, forMode: .common)
+        }
+    }
+
+    private func registerObservers() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [
+            NSWorkspace.didWakeNotification,
+            NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+        ] {
+            workspace.addObserver(self, selector: #selector(wake), name: name, object: nil)
+        }
+        for name in [
+            NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification,
+            NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification,
+        ] {
+            workspace.addObserver(self, selector: #selector(visibilityChanged(_:)), name: name, object: nil)
+        }
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification]
+        {
+            workspace.addObserver(self, selector: #selector(appsChanged), name: name, object: nil)
+        }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(wake), name: .NSProcessInfoPowerStateDidChange, object: nil)
+        for name in [Notification.Name.NSSystemTimeZoneDidChange, .NSSystemClockDidChange] {
+            NotificationCenter.default.addObserver(self, selector: #selector(clockChanged), name: name, object: nil)
+        }
+    }
+    func applicationWillTerminate(_ notification: Notification) {
+        clock?.invalidate()
+        monitor?.stop()
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        NotificationCenter.default.removeObserver(self)
+    }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        island?.orderFrontRegardless()
+        view?.scheduleAnimation()
+        return true
+    }
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        if notification.object as? NSWindow === island { view?.scheduleAnimation() }
+        demand()
+    }
+    func applicationDidChangeScreenParameters(_ notification: Notification) {
+        guard island != nil, !NSScreen.screens.isEmpty else { return }
+        let screen = savedScreen()
+        scene.configure(options: scene.options, width: size, maxSize: screen.visibleFrame.size)
+        island.setFrame(initialFrame(screen, size: scene.layout.size), display: true)
+        view.repaint(background: true)
+        if roster?.isVisible == true { resizeRoster() }
+        settingsPanel?.fit(on: settingsPanel?.screen ?? screen)
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    @objc private func clockChanged() {
+        guard !verify, let view, view.displayActive else { return }
+        settings.daylight.refresh()
+        view.advanceClock(Date())
+    }
+    @objc private func wake() {
+        guard island != nil else { return }
+        clockChanged()
+        applyPreferences()
+        if view.displayActive { monitor?.wake() }
+    }
+    @objc private func visibilityChanged(_ notification: Notification) {
+        guard let view else { return }
+        let wasActive = view.displayActive
+        view.visibilityChanged(notification.name)
+        guard wasActive != view.displayActive else { return }
+        monitor?.setDisplayActive(view.displayActive)
+        clock?.fireDate = view.displayActive ? Date(timeIntervalSince1970: floor(Date().timeIntervalSince1970) + 1) : .distantFuture
+        if view.displayActive { clockChanged() }
+        demand()
+    }
+    @objc private func appsChanged() {
+        guard !verify else { return }
+        antigravityRunning = NSWorkspace.shared.runningApplications.contains { application in
+            let id = application.bundleIdentifier?.lowercased() ?? ""
+            return id.contains("antigravity") || application.localizedName?.lowercased() == "antigravity"
+        }
+        demand()
+    }
+    private func demand() {
+        guard let monitor, view != nil else { return }
+        let onDesktop =
+            scene.showsResets && !scene.snapshot.feeds.isEmpty && island.isVisible
+            && (island.occlusionState.contains(.visible) || view.resetPanel?.occlusionState.contains(.visible) == true)
+            && (scene.visibleLimits.contains { $0.platform == .antigravity } || hasAntigravitySelection)
+        let inSettings = settingsPanel?.isVisible == true && settingsPanel?.page == .quotas
+        let want = view.displayActive && (onDesktop || inSettings)
+        guard lastRequest?.0 != want || lastRequest?.1 != antigravityRunning else { return }
+        lastRequest = (want, antigravityRunning)
+        monitor.demand(antigravityVisible: want, antigravityRunning: antigravityRunning)
+    }
+    private var hasAntigravitySelection: Bool {
+        scene.options.mode == .custom && scene.options.custom.contains {
+            $0.hasPrefix(Platform.antigravity.rawValue + "/")
+        }
+    }
+    private func clockTick() {
+        guard view != nil, view.displayActive else { return }
+        if view.animating != view.shouldAnimate { view.scheduleAnimation() }
+        let now = Date()
+        settings.daylight.tick(now)
+        view.advanceClock(now)
+        if roster?.isVisible == true { directory.update(scene) }
+        // 即使没有新会话，跨日和额度重置时也应刷新正在查看的时间和用量。
+        if settingsPanel?.isVisible == true && settingsPanel?.page == .quotas { settings.refresh(scene) }
+        demand()
+    }
+    private func receive(_ snapshot: Snapshot, at date: Date = Date()) {
+        view.receive(snapshot, at: date)
+        if settingsPanel?.isVisible == true {
+            if selection.feeds != snapshot.feeds { selection.feeds = snapshot.feeds }
+            settings.refresh(scene)
+        }
+        updateStatus(snapshot)
+        if scene.layout.size != island.frame.size { fit(screen: island.screen ?? savedScreen()) }
+        if roster?.isVisible == true { directory.update(scene) }
+        if !verify { saveSeating() }
+        demand()
+    }
+    private func updateStatus(_ snapshot: Snapshot) {
+        let n = snapshot.running
+        let w = snapshot.waiting
+        let e = snapshot.count(.failure)
+        let reminder = updates.availableVersion == nil ? "" : " ↑"
+        let title = reminder + (n > 0 ? " \(n)" : "") + (w > 0 ? " ?\(w)" : "") + (e > 0 ? " !\(e)" : "")
+        if status.button?.title != title { status.button?.title = title }
+        let value = "\(n) 工作中 · \(w) 待确认 · \(e) 异常" + (updates.availableVersion.map { " · 可更新至 \($0)" } ?? "")
+        let toolTip = StudioBrand.title + "　" + value
+        if status.button?.toolTip != toolTip {
+            status.button?.toolTip = toolTip
+            status.button?.setAccessibilityValue(value)
+        }
+    }
+    private func saveSeating() {
+        let seats = scene.seating
+        guard !seats.cast.isEmpty else { return }
+        let mode = scene.options.employeeMode
+        if lastSeats[mode] != seats.savedSeats {
+            lastSeats[mode] = seats.savedSeats
+            prefs.set(lastSeats[mode], forKey: mode.seatsKey)
+        }
+        if lastWardrobe != seats.wardrobe.remembered {
+            lastWardrobe = seats.wardrobe.remembered
+            prefs.set(lastWardrobe, forKey: "appearance")
+        }
+        if let focus = scene.focus, lastFocus != focus {
+            lastFocus = focus
+            prefs.set(focus.platform.rawValue, forKey: "lastPlatform")
+            prefs.set(focus.group, forKey: "lastGroup")
+        }
+    }
+    private func savedScreen() -> NSScreen {
+        if let key = prefs.string(forKey: "preferredDisplay"),
+            let selected = NSScreen.screens.first(where: { $0.studioDisplayKey == key }) {
+            return selected
+        }
+        if let saved = prefs.string(forKey: "origin") {
+            let p = NSPointFromString(saved)
+            if let selected = NSScreen.screens.first(where: { $0.frame.contains(p) }) { return selected }
+        }
+        return NSScreen.main ?? NSScreen.screens[0]
+    }
+    private func initialFrame(_ screen: NSScreen, size: CGSize) -> CGRect {
+        let area = screen.visibleFrame
+        if let position = positions[screen.studioDisplayKey] { return position.frame(size: size, visible: area) }
+        var p = CGPoint(x: area.maxX - size.width - 20, y: area.minY + 14)
+        if let saved = prefs.string(forKey: "origin") {
+            let saved = NSPointFromString(saved)
+            if screen.frame.contains(saved) { p = saved }
+        }
+        return clamped(CGRect(origin: p, size: size), screen)
+    }
+    private func clamped(_ frame: CGRect, _ screen: NSScreen) -> CGRect {
+        let area = screen.visibleFrame
+        var rect = frame
+        rect.origin.x = max(area.minX, min(rect.minX, area.maxX - rect.width)).rounded()
+        rect.origin.y = max(area.minY, min(rect.minY, area.maxY - rect.height)).rounded()
+        return rect
+    }
+    private func fit(screen: NSScreen) {
+        let old = island.frame
+        let new = scene.layout.size
+        let proposed = CGRect(old.maxX - new.width, old.minY, new.width, new.height)
+        let safe = clamped(proposed, screen)
+        if safe != old {
+            island.setFrame(safe, display: true)
+            view.repaint(background: true)
+        }
+        view.syncBoards()
+    }
+    private func constrainAndSave(chosen: Bool = false) {
+        let screen = island.screen ?? savedScreen()
+        scene.configure(options: scene.options, width: size, maxSize: screen.visibleFrame.size)
+        fit(screen: screen)
+        let key = screen.studioDisplayKey
+        let position = StudioPosition(frame: island.frame, visible: screen.visibleFrame)
+        if positions[key] != position {
+            positions[key] = position
+            if let data = try? JSONEncoder().encode(positions) { prefs.set(data, forKey: "displayPositions") }
+        }
+        if chosen || prefs.string(forKey: "preferredDisplay") == nil { prefs.set(key, forKey: "preferredDisplay") }
+        if prefs.string(forKey: "preferredDisplay") == key {
+            prefs.set(NSStringFromPoint(island.frame.origin), forKey: "origin")
+        }
+    }
+    func applyPreferences() {
+        let screen = island.screen ?? savedScreen()
+        let pinned = prefs.bool(forKey: "pinned")
+        let level: NSWindow.Level = pinned ? .floating : .normal
+        let behavior: NSWindow.CollectionBehavior = [
+            .canJoinAllSpaces, pinned ? .stationary : .managed, .ignoresCycle, .fullScreenNone,
+        ]
+        // 唤醒和无关设置也会经过这里，避免重新排序已被其他应用遮住的窗口。
+        if island.collectionBehavior != behavior { island.collectionBehavior = behavior }
+        if island.level != level { island.level = level }
+        if let roster, roster.level != level { roster.level = level }
+        if let settingsPanel, settingsPanel.level != level {
+            settingsPanel.level = level
+            if settingsPanel.isVisible { settingsPanel.orderFrontRegardless() }
+        }
+        if settingsPanel != nil { selection.concealed = prefs.bool(forKey: "hiddenNames") }
+        island.ignoresMouseEvents = prefs.bool(forKey: "locked")
+        scene.hover = .background
+        scene.pointer = nil
+        let previousMode = scene.options.employeeMode
+        scene.configure(options: DisplayOptions(prefs), width: size, maxSize: screen.visibleFrame.size)
+        if previousMode != scene.options.employeeMode && !verify { saveSeating() }
+        directory.update(scene)
+        settings.refresh(scene)
+        fit(screen: screen)
+        view.repaint(background: true)
+        view.scheduleAnimation()
+        demand()
+    }
+
+    func act(_ target: Target) {
+        switch target {
+        case .resetPin:
+            scene.toggleResetPin()
+            prefs.set(scene.options.resetPinned, forKey: "resetPinned")
+            view.repaint()
+        case .actor(let id): showRoster(member: id)
+        case .seat(let i):
+            if let id = scene.seating.seats[i] { showRoster(member: id) }
+        case .members(let filter): showRoster(filter: filter)
+        case .monitorPin:
+            scene.toggleMonitorPin()
+            prefs.set(scene.options.monitorPinned, forKey: "monitorPinned")
+            view.repaint()
+        case .previousPage, .nextPage:
+            scene.turnMonitorPage(target == .nextPage ? 1 : -1)
+            view.syncBoards()
+        case .today: showRoster(today: true)
+        case .background, .clock, .resetCard, .monitor, .monitorCard: break
+        }
+    }
+
+    private func showSettings() {
+        settings.refresh(scene)
+        selection.feeds = scene.snapshot.feeds
+        selection.concealed = scene.options.concealed
+        if settingsPanel == nil {
+            let panel = SettingsPanel(settings: settings, sources: selection, artwork: scene.daylight, updates: updates)
+            panel.delegate = self
+            panel.onPageChange = { [weak self] in self?.demand() }
+            panel.level = island.level
+            panel.fit(on: island.screen ?? savedScreen(), center: true)
+            settingsPanel = panel
+            selection.panel = panel
+        }
+        settingsPanel?.makeKeyAndOrderFront(nil)
+        settingsPanel?.orderFrontRegardless()
+        demand()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let settingsPanel, notification.object as? NSWindow === settingsPanel else { return }
+        self.settingsPanel = nil
+        selection.panel = nil
+        demand()
+    }
+
+    private func showRoster(member: String? = nil, filter: MemberFilter = .all, today: Bool = false) {
+        directory.update(scene)
+        if roster == nil {
+            let panel = DetailPanel(
+                contentRect: CGRect(0, 0, 478, 360), styleMask: [.borderless, .nonactivatingPanel],
+                backing: .buffered, defer: false)
+            panel.title = StudioBrand.name
+            panel.level = island.level
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
+            panel.hasShadow = true
+            panel.hidesOnDeactivate = false
+            panel.isReleasedWhenClosed = false
+            panel.isMovableByWindowBackground = true
+            panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+            panel.contentView = NSHostingView(rootView: Roster(model: directory))
+            panel.delegate = self
+            roster = panel
+        }
+        directory.select(member, filter: filter, today: today)
+        roster?.makeKeyAndOrderFront(nil)
+        // 未激活的菜单栏应用仅用 makeKeyAndOrderFront 可能排在当前应用后面。
+        roster?.orderFrontRegardless()
+        demand()
+    }
+    func hideRoster() {
+        roster?.orderOut(nil)
+        demand()
+    }
+    private func resizeRoster() {
+        guard let panel = roster else { return }
+        let screen = (island.isVisible ? island.screen : nil) ?? NSScreen.main ?? savedScreen()
+        let height: CGFloat
+        if directory.showingToday {
+            height = scene.snapshot.metrics.platforms.count > 2 ? 370 : 336
+        } else if directory.showingGroups {
+            let count = directory.includeOffDuty ? directory.groups.count : scene.seating.cast.count
+            height = min(585, max(212, 134 + CGFloat(count) * 39))
+        } else {
+            let count = directory.group?.sessions.count ??
+                (directory.includeOffDuty ? directory.count(.all) : scene.seating.cast.count)
+            height = min(585, max(343, 198 + CGFloat(count) * 36))
+        }
+        let w = min(screen.visibleFrame.width, directory.showingToday ? 504 : 478)
+        let h = min(screen.visibleFrame.height - 24, height)
+        let x = island.isVisible ? island.frame.midX : screen.visibleFrame.midX
+        let y = island.isVisible ? island.frame.midY : screen.visibleFrame.midY
+        let f = CGRect(x - w / 2, y - h / 2, w, h)
+        panel.setFrame(clamped(f, screen), display: true)
+    }
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let s = scene.snapshot
+        let error = s.count(.failure)
+        let text = "\(StudioBrand.title)     \(s.running) 工作中 · \(s.waiting) 待确认" + (error > 0 ? " · \(error) 异常" : "")
+        menu.addItem(NSMenuItem(title: text, action: nil, keyEquivalent: ""))
+        func item(_ title: String, _ command: Any, _ key: String = "", on: Bool? = nil, in parent: NSMenu? = nil) {
+            let choice = NSMenuItem(title: title, action: #selector(handle(_:)), keyEquivalent: key)
+            choice.target = self
+            choice.representedObject = command
+            if let checked = on { choice.state = checked ? .on : .off }
+            (parent ?? menu).addItem(choice)
+        }
+        func submenu(_ title: String) -> NSMenu {
+            let options = NSMenu(title: title)
+            menu.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = options
+            return options
+        }
+        item("查看所有成员…", "list", "l")
+        if s.waiting > 0 { item("查看待确认的成员…", "waiting") }
+        if error > 0 { item("查看异常成员…", "failure") }
+        item("今日用量…", "data", "d")
+        menu.addItem(.separator())
+        if island.isVisible && island.level == .normal {
+            item("将工作室移到前面", "front")
+        }
+        item(island.isVisible ? "隐藏工作室" : "显示工作室", "visible")
+        item("移到当前屏幕右下角", "move")
+        item("始终置顶", "pinned", on: settings.flag(.pinned).wrappedValue)
+        item("点击穿透并锁定位置", "locked", on: settings.flag(.locked).wrappedValue)
+        menu.addItem(.separator())
+        let sizes = submenu("工作室大小")
+        for width in StudioSettings.widths {
+            item("\(width) pt", width, on: settings.width == width, in: sizes)
+        }
+        let boards = submenu("浮窗置顶")
+        item("数据大屏", "monitorPin", on: scene.options.monitorPinned, in: boards)
+        item("挂钟额度", "resetPin", on: scene.options.resetPinned, in: boards)
+        let employees = submenu("员工分组")
+        for mode in EmployeeMode.allCases {
+            item(mode.title, mode, on: settings.employeeMode == mode, in: employees)
+        }
+        item("设置…", "settings", ",")
+        item(updates.menuTitle, "update")
+        if !updates.canCheck { menu.items.last?.action = nil }
+        menu.addItem(.separator())
+        item("退出 " + StudioBrand.name, "quit", "q")
+    }
+
+    @objc func handle(_ item: NSMenuItem) {
+        if let mode = item.representedObject as? EmployeeMode {
+            settings.employeeMode = mode
+            return
+        }
+        if let width = item.representedObject as? Int {
+            settings.width = width
+            return
+        }
+        guard let command = item.representedObject as? String else { return }
+        switch command {
+        case "update":
+            DispatchQueue.main.async { [weak self] in self?.updates.check() }
+            return
+        case "settings":
+            showSettings()
+            return
+        case "front":
+            island.orderFrontRegardless()
+            return
+        case "visible":
+            if island.isVisible { island.orderOut(nil) } else { island.orderFrontRegardless() }
+            view.scheduleAnimation()
+            demand()
+            return
+        case "move":
+            let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? savedScreen()
+            prefs.removeObject(forKey: "origin")
+            positions[screen.studioDisplayKey] = nil
+            scene.configure(options: scene.options, width: size, maxSize: screen.visibleFrame.size)
+            island.setFrame(initialFrame(screen, size: scene.layout.size), display: true)
+            constrainAndSave(chosen: true)
+            island.orderFrontRegardless()
+            return
+        case "list":
+            act(.members(.all))
+            return
+        case "data":
+            act(.today)
+            return
+        case "monitorPin":
+            act(.monitorPin)
+            return
+        case "resetPin":
+            act(.resetPin)
+            return
+        case "waiting":
+            act(.members(.waiting))
+            return
+        case "failure":
+            act(.members(.failure))
+            return
+        case "quit":
+            NSApp.terminate(nil)
+            return
+        case "pinned": settings.flag(.pinned).wrappedValue.toggle()
+        case "locked": settings.flag(.locked).wrappedValue.toggle()
+        default: return
+        }
+    }
+}
