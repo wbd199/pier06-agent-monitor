@@ -378,11 +378,18 @@ private final class DetailPanel: StudioPanel {
         placeWindow(PicturePlacement(home: frame, area: screen.visibleFrame))
     }
 
-    private func placeWindow(_ placement: PicturePlacement) {
+    private func placeWindow(_ placement: PicturePlacement, afterDrop: Bool = false) {
         picture = placement
         let resting = restingFrame(placement)
+        let tab = resting.size == PicturePlacement.tab
         view.pictureHover.enabled = !island.ignoresMouseEvents
-            && (placement.isPictureInPicture || resting.size == PicturePlacement.tab)
+            && (placement.isPictureInPicture || tab)
+        if afterDrop && tab {
+            view.pictureHover.reset(waitForExit: resting.contains(NSEvent.mouseLocation))
+            if placement.isPictureInPicture && !scene.layout.miniature {
+                scene.configure(options: scene.options, width: size, maxSize: placement.area.size)
+            }
+        }
         displayPicture(at: view.pictureHover.expanded
             ? placement.expandedFrame(size: scene.layout.size) : resting)
     }
@@ -430,7 +437,8 @@ private final class DetailPanel: StudioPanel {
             scene.hover = .background
             scene.configure(options: scene.options, width: size, maxSize: screen.visibleFrame.size)
             let homeSize = settings.pictureInPicture ? PicturePlacement.size : scene.layout.size
-            placeWindow(PicturePlacement(dropped: island.frame, area: screen.visibleFrame, homeSize: homeSize))
+            let placement = PicturePlacement(dropped: island.frame, area: screen.visibleFrame, homeSize: homeSize)
+            placeWindow(placement, afterDrop: true)
             demand()
         }
         let key = screen.studioDisplayKey

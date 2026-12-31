@@ -78,6 +78,21 @@ import XCTest
         }
     }
 
+    func testDropUnderPointerRequiresFreshHover() async throws {
+        let hover = PictureHover()
+        hover.enabled = true
+        hover.setExpanded(true)
+        hover.reset(waitForExit: true)
+        XCTAssertFalse(hover.expanded)
+        hover.pointer(inside: true)
+        try await Task.sleep(for: .milliseconds(550))
+        XCTAssertFalse(hover.expanded)
+        hover.pointer(inside: false)
+        hover.pointer(inside: true)
+        try await Task.sleep(for: .milliseconds(550))
+        XCTAssertTrue(hover.expanded)
+    }
+
     func testHoverDelaysAndMenuCancellation() async throws {
         let hover = PictureHover()
         hover.enabled = true

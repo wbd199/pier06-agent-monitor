@@ -432,7 +432,7 @@ final class StudioView: NSView {
     }
 
     override func mouseExited(with event: NSEvent) {
-        if pictureHover.expanded { checkPicturePointer() }
+        if pictureHover.expanded || showingTab { checkPicturePointer() }
         else if start == nil { pictureHover.pointer(inside: false) }
         if let detailPanel, event.window === detailPanel { return }
         if showingTab || scene.layout.miniature {

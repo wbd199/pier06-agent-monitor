@@ -47,6 +47,7 @@ struct PicturePlacement {
     var onChange: ((Bool) -> Void)?
     private var pending: Timer?
     private var requested: Bool?
+    private var waitingForExit = false
     private(set) var expanded = false
     var enabled = false {
         didSet { if !enabled { reset() } }
@@ -61,12 +62,16 @@ struct PicturePlacement {
         requested = nil
     }
 
-    func reset() {
+    func reset(waitForExit: Bool = false) {
         cancel()
         expanded = false
+        waitingForExit = waitForExit
     }
 
     func pointer(inside: Bool) {
+        // 松手时木牌可能正好在指针下方，移出后才接受下一次悬停。
+        if !inside { waitingForExit = false }
+        guard !waitingForExit else { return }
         guard enabled, !suspended, requested != inside else { return }
         cancel()
         guard expanded != inside else { return }
@@ -81,6 +86,7 @@ struct PicturePlacement {
     func setExpanded(_ value: Bool) {
         cancel()
         guard enabled, !suspended, expanded != value else { return }
+        waitingForExit = false
         expanded = value
         onChange?(value)
     }
