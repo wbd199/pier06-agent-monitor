@@ -438,12 +438,18 @@ final class Studio {
     struct Tooltip: Equatable {
         let box: CGRect
         let content: String
+        let lighting: StudioLighting
 
         func draw() {
-            rounded(box.offsetBy(dx: 0, dy: 2), 8, edge, 0.34)
-            rounded(box, 8, trim)
-            rounded(box.inset(1), 7, deep, 0.98)
-            text(content, x: box.midX, y: box.midY, width: box.width - 12, size: 12, ink: foam)
+            let wood = ResetCardLighting(light: lighting)
+            rounded(box.offsetBy(dx: 0, dy: 2), 6, 0x38190e, 0.34)
+            rounded(box, 6, lighting.tint(0x542815, 0x482036, 0x100e25))
+            rounded(box.inset(1), 5, lighting.tint(0xffde99, 0xffbc6c, 0xcd8748))
+            rounded(box.inset(2), 4, wood.paper)
+            for x in [box.minX + 6, box.maxX - 6] {
+                ellipse(CGRect(x - 1.5, box.midY - 1.5, 3, 3), wood.period)
+            }
+            text(content, x: box.midX, y: box.midY, width: box.width - 18, size: 12, ink: wood.ink)
         }
     }
 
@@ -470,7 +476,7 @@ final class Studio {
         }
         let x = max(layout.room.minX + 4, min(origin.midX - w / 2, layout.room.maxX - w - 4))
         let box = CGRect(x, max(layout.room.minY + 3, origin.minY - 29), w, 24)
-        return Tooltip(box: box, content: content)
+        return Tooltip(box: box, content: content, lighting: lighting)
     }
 
     private func ambience(compositeWater: Bool) {

@@ -222,7 +222,6 @@ struct MonitorCard {
     /// 按墙上那台显示器的外壳画，光线只影响金属、玻璃和接头，读数始终清晰。
     private func drawCase(_ light: StudioLighting) {
         let frame = light.tint(0x40475a, 0x544253, 0x32344f)
-        let highlight = light.tint(0x898a91, 0xc3856c, 0x64628c)
         let brass = light.tint(0xe5b568, 0xffaf63, 0xcd8748)
         let tipY = above ? box.maxY + 2 : box.minY - 2
         let tipX = min(max(screen.midX, box.minX + 23), box.maxX - 23)
@@ -231,36 +230,6 @@ struct MonitorCard {
         rounded(socket.inset(1.5), 2, brass)
         rounded(socket.insetBy(dx: 5, dy: 0), 1, frame)
         rounded(socket.insetBy(dx: 7, dy: 2), 1, 0x19313b)
-        rounded(box.offsetBy(dx: 0, dy: 3), 15, 0x26151e, 0.36)
-        rounded(box, 15, 0x231821)
-        rounded(box.inset(1.5), 13.5, 0x262535)
-        let top = box.inset(2).offsetBy(dx: 0, dy: -0.5)
-        rounded(top, 13, highlight)
-        rounded(top.offsetBy(dx: 0, dy: 1.5), 13, frame)
-        rounded(box.inset(7), 9, 0x1b1d29)
-        rounded(box.inset(8), 8, brass)
-        rounded(box.inset(9), 7, 0x08191f)
-        for x in [box.minX + 9, box.maxX - 9] {
-            for y in [box.minY + 9, box.maxY - 9] {
-                let bolt = CGRect(x - 2.5, y - 2.5, 5, 5)
-                ellipse(bolt, 0x271f24)
-                ellipse(bolt.inset(0.8), brass)
-                rounded(CGRect(x - 1.2, y - 0.5, 2.4, 1), 0, 0x6f442d)
-            }
-        }
-        let glass = box.inset(11)
-        scope { ctx in
-            ctx.addPath(CGPath(roundedRect: glass, cornerWidth: 6, cornerHeight: 6, transform: nil))
-            ctx.clip()
-            let top = light.tint(0x224853, 0x34454f, 0x192f4a)
-            let bottom = light.tint(0x11323a, 0x18303a, 0x101e32)
-            let surface = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
-                colors: [color(top).cgColor, color(bottom).cgColor] as CFArray, locations: [0, 1])!
-            ctx.drawLinearGradient(surface, start: glass.origin, end: CGPoint(x: glass.minX, y: glass.maxY), options: [])
-            for y in stride(from: glass.minY, to: glass.maxY, by: 3) {
-                rounded(CGRect(glass.minX, y, glass.width, 1), 0, 0x071b21, 0.12)
-            }
-            rounded(CGRect(glass.minX, glass.minY, glass.width, 1), 0, 0xcfeae1, 0.4)
-        }
+        drawMonitorFrame(box, lighting: light)
     }
 }

@@ -47,15 +47,17 @@ struct DailyUsageTable: View {
             }
             .font(.system(size: 12, weight: .semibold))
             .padding(.horizontal, 8).frame(height: 30)
-            c(track).frame(height: 1)
+            c(jade).opacity(0.25).frame(height: 1)
             row("输入", \.input, columns)
             row("缓存读取", \.cacheRead, columns, detail: true)
             row("缓存写入", \.cacheWrite, columns, detail: true)
-            c(track).frame(height: 1).padding(.top, 5)
+            c(jade).opacity(0.25).frame(height: 1).padding(.top, 5)
             row("输出", \.output, columns, color: amber)
             row("推理", \.reasoning, columns, detail: true)
             row("总用量", \.total, columns, color: jade)
-                .background(c(panelTop), in: RoundedRectangle(cornerRadius: 7)).padding(.top, 7)
+                .background(c(jade).opacity(0.09), in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(c(jade).opacity(0.33), lineWidth: 0.8))
+                .padding(.top, 7)
             VStack(alignment: .leading, spacing: 4) {
                 Text("总用量 = 输入 + 输出。输入已含缓存，输出已含推理。")
                 Text("-- 表示未提供数据，* 表示仅汇总了部分记录。")
@@ -75,7 +77,7 @@ struct DailyUsageTable: View {
             Image(systemName: offset > 0 ? "chevron.right" : "chevron.left")
                 .frame(width: 24, height: 24)
         }
-        .buttonStyle(LinkStyle(active: false))
+        .buttonStyle(LinkStyle())
         .disabled(!enabled).opacity(enabled ? 1 : 0.35)
         .help(offset > 0 ? "下一组来源" : "上一组来源")
     }

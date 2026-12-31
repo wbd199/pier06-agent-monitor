@@ -65,42 +65,11 @@ struct ResetCard {
         rounded(link, 3, Self.walnut)
         rounded(link.inset(1.5), 2, 0xc77d2f)
         rounded(CGRect(link.minX + 3, link.minY + 1, 2, 9), 1, 0xffe49a)
-        rounded(box.offsetBy(dx: 0, dy: 3), 12, 0x38190e, 0.28)
-        rounded(box, 12, lighting.tint(0x482312, 0x482036, 0x100e25))
-        rounded(box.inset(1.5), 10.5, lighting.tint(0x9b4726, 0x933a30, 0x764345))
-        rounded(box.inset(2).offsetBy(dx: 0, dy: -0.5), 10, lighting.tint(0xffdd94, 0xffc776, 0xd29958))
-        let plank = CGRect(box.minX + 2.5, box.minY + 3.5, box.width - 5, box.height - 7)
-        scope { ctx in
-            ctx.addPath(CGPath(roundedRect: plank, cornerWidth: 9, cornerHeight: 9, transform: nil))
-            ctx.clip()
-            ctx.drawLinearGradient(finish.wood, start: plank.origin, end: CGPoint(x: plank.minX, y: pin.maxY + 4),
-                                   options: .drawsAfterEndLocation)
-            for (x, y, length) in [(34, 7, 32), (103, 11, 30), (135, 10, 12), (164, 7, 65),
-                                   (117, 22, 52), (173, 19, 19), (204, 24, 31), (58, 26, 38)] {
-                let line = CGRect(box.minX + CGFloat(x), box.minY + CGFloat(y), CGFloat(length), 1)
-                rounded(line, 0.5, 0x8a3f19, 0.19)
-                rounded(line.offsetBy(dx: 3, dy: 1), 0.5, 0xffdb91, 0.45 - 0.35 * lighting.strength)
-            }
-            finish.drawSky(x: box.midX + 10, y: pin.midY)
-            for x in [box.minX + 10, box.maxX - 10] {
-                lighting.glow(x, pin.midY, 15, 14, 0xffad42, 0.45 * lighting.night)
-            }
-        }
-        for x in [box.minX + 10, box.maxX - 10] {
-            let bolt = CGRect(x - 3, pin.midY - 3, 6, 6)
-            ellipse(bolt, Self.walnut)
-            ellipse(bolt.inset(1), lighting.tint(0xffcf6d, 0xffdf85, 0xffeca4))
-            rounded(CGRect(x - 1.5, pin.midY - 0.5, 3, 1), 0.5, 0x93552b)
-        }
+        finish.drawFrame(box, header: Self.header, sky: box.midX + 10)
         drawAnchor(x: box.minX + 29, y: pin.midY, metal: finish.anchor)
         text("额度与重置", x: box.minX + 42, y: pin.midY + 0.5, size: 13, weight: .heavy,
              ink: finish.title, alignment: .left)
         drawBoardPin(pin, pinned: pinned, hot: hover == .resetPin)
-        let paper = CGRect(box.minX + 5, box.minY + Self.header - 2, box.width - 10, box.height - Self.header - 3)
-        rounded(paper, 7, 0xffc574)
-        rounded(paper.offsetBy(dx: 0, dy: -1), 7, Self.walnut)
-        rounded(paper.inset(1.5), 5.5, lighting.tint(0xe4b67b, 0xe39160, 0x846166))
-        rounded(paper.inset(2), 5, finish.paper)
         let top = box.minY + Self.header
         if limits.isEmpty {
             text("暂无可显示的额度", x: box.midX, y: top + Self.row / 2, size: 12, ink: finish.ink)

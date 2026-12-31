@@ -3,13 +3,10 @@ import Pier06Core
 
 typealias Ink = UInt32
 let foam: Ink = 0xfffae9
-let sea: Ink = 0x22313a
-let panelTop: Ink = 0x203d43
 let mist: Ink = 0xc4d4db
 let jade: Ink = 0x73f3d2
 let amber: Ink = 0xffd085
 let scarlet: Ink = 0xff8972
-let trim: Ink = 0xffca80
 let edge: Ink = 0x784527
 let deep: Ink = 0x192934
 let track: Ink = 0x465862
