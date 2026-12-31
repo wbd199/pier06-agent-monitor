@@ -144,6 +144,9 @@
 "client.expected" = "Select the %@ folder. Only local sessions are read.";
 "client.off" = "Off";
 "client.checking" = "Checking";
+"character.title" = "Character Style";
+"character.girls" = "Model Girls";
+"character.cats" = "Cats";
 "client.families" = "Model Families";
 "client.local" = "Local Clients";
 "client.all" = "Select All";

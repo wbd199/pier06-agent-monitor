@@ -66,6 +66,8 @@ PIER06_APP="/Applications/Pier 06.app" ./Scripts/package.sh &&
 
 **Language.** Version 1.1.1 uses Simplified Chinese. Builds from the current source follow macOS by default. Choose **Settings → Studio → Language** (设置 → 工作室 → 语言) to switch instantly between English, Simplified or Traditional Chinese, Japanese, Korean, French, German, Spanish, Italian, Brazilian Portuguese and Russian.
 
+**Character style.** In builds from the current source, choose **Settings → Models & Characters → Character Style** to switch between Model Girls and [Cats](docs/artwork.md#猫猫). Each of the nine model families has its own breed. Coat markings distinguish agents using the same model. Switching keeps seats and tasks in place.
+
 1. **Choose clients.** Click the anchor or readout in the menu bar and open **设置 → 客户端** (Settings → Clients). Codex and Antigravity are enabled by default. Filter models under **模型与角色** (Models & Characters).
 2. **Start a task** in an enabled client on your Mac. A green light means the agent is working, a yellow question mark means it needs approval, and a red exclamation mark means the task failed. Click a character or desk plaque for details.
 3. **Choose a view.** Right-click the studio and open **员工分组** (Group Members) to switch between session, project, and client. Click the anchor on the front of the pier to see the full roster.

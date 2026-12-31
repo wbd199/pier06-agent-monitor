@@ -75,9 +75,11 @@ final class ActivityTests: XCTestCase {
 
     func testEquipmentAndHandsAnimateIndependentlyOfIdleBreathing() throws {
         let art = try Artwork()
-        for source in [Source.app, .codex] {
+        let characters: [(Source, CharacterStyle)] = [(.app, .girls), (.codex, .girls), (.app, .cats)]
+        for (source, style) in characters {
             func render(_ place: Place, _ t: Double, _ area: CGRect, _ still: Bool = false) -> Data {
-                let a = actor(place, t, source, still: still)
+                var a = actor(place, t, source, still: still)
+                a.style = style
                 return pixels(area) {
                     a.drawEquipment()
                     a.draw(art)
@@ -90,8 +92,8 @@ final class ActivityTests: XCTestCase {
                 (.fishing, CGRect(973, 680, 95, 103), 7.5), (.fishing, CGRect(1114, 930, 37, 48), 6.2),
             ]
             for (place, area, t) in regions {
-                XCTAssertNotEqual(render(place, 0, area), render(place, t, area), "\(source) \(place)")
-                XCTAssertEqual(render(place, 0, area, true), render(place, t, area, true))
+                XCTAssertNotEqual(render(place, 0, area), render(place, t, area), "\(source) \(style) \(place)")
+                XCTAssertEqual(render(place, 0, area, true), render(place, t, area, true), "\(source) \(style) \(place)")
             }
         }
     }

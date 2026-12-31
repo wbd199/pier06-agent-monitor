@@ -4,7 +4,8 @@ import Pier06Core
 extension Actor {
     // 图集中两只手的中心，相对侧坐画框的上边中点。手指盖住竿柄，卷线轮在两手之间。
     private var grip: (near: CGPoint, far: CGPoint) {
-        switch role {
+        if style == .cats { return (CGPoint(x: 23, y: 91), CGPoint(x: 48, y: 79)) }
+        return switch role {
         case .pearl: (CGPoint(x: 23, y: 102), CGPoint(x: 51, y: 96))
         case .iris: (CGPoint(x: 25, y: 103), CGPoint(x: 50, y: 98))
         case .claude: (CGPoint(x: 22, y: 98), CGPoint(x: 50, y: 93))

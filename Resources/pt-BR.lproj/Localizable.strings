@@ -144,6 +144,9 @@
 "client.expected" = "Escolha a pasta %@. Apenas sessões locais são lidas.";
 "client.off" = "Desativado";
 "client.checking" = "Verificando";
+"character.title" = "Estilo dos personagens";
+"character.girls" = "Garotas IA";
+"character.cats" = "Gatos";
 "client.families" = "Famílias de modelos";
 "client.local" = "Clientes locais";
 "client.all" = "Selecionar tudo";

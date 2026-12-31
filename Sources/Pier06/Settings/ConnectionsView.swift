@@ -50,11 +50,23 @@ struct ConnectionsView: View {
     @ObservedObject var state: ConnectionState
     let artwork: Artwork
     let models: Bool
+    @Binding var characterStyle: CharacterStyle
     private var count: Int { models ? state.plan.models.count : state.plan.enabled.count }
     private var maximum: Int { models ? ModelFamily.allCases.count : Platform.allCases.count }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if models {
+                HStack {
+                    Text(L("character.title")).fontWeight(.semibold)
+                    Spacer()
+                    Picker(L("character.title"), selection: $characterStyle) {
+                        ForEach(CharacterStyle.allCases, id: \.self) { style in
+                            Text(L("character." + style.rawValue)).tag(style)
+                        }
+                    }.pickerStyle(.segmented).labelsHidden().frame(width: 260)
+                }
+            }
             HStack(spacing: 7) {
                 Text(models ? L("client.families") : L("client.local")).font(.system(size: 16, weight: .bold))
                 Spacer()
@@ -145,14 +157,18 @@ struct ConnectionsView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                 ForEach(ModelFamily.allCases, id: \.self) { family in
                     let on = state.plan.models.contains(family)
-                    let image = artwork[family.artwork ?? .studio].moving[11]
+                    let role = family.artwork ?? .studio
+                    let image = characterStyle == .cats
+                        ? artwork.cats.image(role, outfit: 0, pose: .portrait)
+                        : artwork[role].settingsPreview
                     Button {
                         if on { state.plan.models.remove(family) } else { state.plan.models.insert(family) }
                     } label: {
                         VStack(spacing: 3) {
-                            Image(decorative: image, scale: 1).resizable().scaledToFit().frame(height: 98)
+                            Image(decorative: image, scale: 1).resizable().scaledToFit()
+                                .frame(height: CharacterKit.previewHeight)
                             Text(family.rawValue).font(.system(size: 13, weight: .semibold))
-                        }.frame(maxWidth: .infinity).frame(height: 132)
+                        }.frame(maxWidth: .infinity).frame(height: 120)
                         .settingsBox(selected: on)
                         .overlay(alignment: .topTrailing) {
                             Image(systemName: on ? "checkmark.circle.fill" : "circle")

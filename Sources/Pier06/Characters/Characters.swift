@@ -50,15 +50,19 @@ struct Actor {
     let still: Bool
     var id: String { agent.id }
     let role: Role
-    var pearl: Bool { role == .pearl }
+    var style = CharacterStyle.girls
+    var pearl: Bool { style == .girls && role == .pearl }
     var salt: UInt64 { memberNumber(id) }
     var spot: CGPoint { movement.point }
+    // 四足跑步时头伸在身前，身体靠后一点避开扶手。绘制和鼠标命中共用同一中心。
+    private var floorX: CGFloat { spot.x - (style == .cats && activity == .treadmill ? 29 : 0) }
     var desk: Int? { movement.isWalking ? nil : movement.place.seat }
     var tick: Int { still ? 0 : Int(clock * 10) + Int(salt % 479) }
     var sleeping: Bool { agent.phase == .idle && desk != nil }
     private var seatedHeight: CGFloat { agent.phase == .idle ? 110 : (pearl ? 141 : 124) }
     var height: CGFloat {
         if desk != nil { return seatedHeight }
+        if let pose = catOnFloor { return pose.height }
         // 离座后沿用原画身高。地点、动作和在场人数都不改变人物比例。
         return pearl ? 162 : 154
     }
@@ -67,6 +71,10 @@ struct Actor {
             let s = Stage.desks[i]
             let w: CGFloat = pearl ? 169 : 135
             return CGRect(s.x - w / 2 - (i > 2 ? 8 : 0), s.y - height, w, height + 5)
+        }
+        if let pose = catOnFloor {
+            let width = pose.height * pose.size.width / pose.size.height
+            return CGRect(floorX - width / 2, spot.y - pose.height, width, pose.height)
         }
         return CGRect(spot.x - height * 0.38, spot.y - height, height * 0.76, height)
     }
@@ -95,7 +103,7 @@ struct Actor {
         func draw(_ image: CGImage, in box: CGRect, moving: Bool = false) {
             if let cache, !moving { cache.draw(image, in: box) } else { paint(image, in: box) }
         }
-        let moving = pose.gesture != nil || pose.work == .reading
+        let moving = pose.gesture != nil || pose.work == .reading || (style == .cats && pose.work == .mouse)
         let front = index >= 3
         let anchor = Stage.desks[index]
         let variant = outfit % 8
@@ -110,7 +118,12 @@ struct Actor {
         }
         let breathing = still ? 0.0 : sin(Double(tick) * 0.23)
         let bob = (breathing > 0.3 ? 1.0 : (breathing < -0.7 ? -1.0 : 0.0)) * (sleeping ? 1.6 : 0.9)
-        if let original = pose.portrait {
+        if style == .cats {
+            let sprite = art.cats.image(role, outfit: outfit, pose: catPose(pose))
+            let w: CGFloat = sleeping ? 148 : 164
+            let h = w * CGFloat(sprite.height) / CGFloat(sprite.width)
+            draw(sprite, in: CGRect(x - w / 2 - (sleeping ? 9 : 0), y + bob + 7 - h, w, h), moving: moving)
+        } else if let original = pose.portrait {
             let sprite = art.pearlPortraits[original]
             let dx: CGFloat = [0, -1, 0, -16][original]
             let dy: CGFloat = [3, 4, 7, 15][original]
@@ -171,7 +184,7 @@ struct Actor {
                 art, bounds: r, variant: variant, front: true,
                 glasses: body == 0 || body == 1 || body == 2 || body == 3 || body == 11)
         }
-        if pose.work != .mouse {
+        if style == .girls && pose.work != .mouse {
             deskHands(pose, art: art, at: CGPoint(x: x, y: y + bob), cup: art.cups[index])
         }
         // 将显示器与水杯重新叠在角色前方，键盘只遮住手腕下沿。
@@ -189,7 +202,7 @@ struct Actor {
         } else {
             draw(screen.image, in: screen.rect)
         }
-        if pose.work == .mouse {
+        if style == .girls && pose.work == .mouse {
             deskHands(pose, art: art, at: CGPoint(x: x, y: y), cup: art.cups[index])
         }
         if agent.phase == .busy {
@@ -211,9 +224,10 @@ struct Actor {
 
     private func standing(_ art: Artwork) {
         let action = activity
+        let feline = catOnFloor
         var pose = 11
         var left = false
-        var x = spot.x
+        var x = floorX
         var y = spot.y
         if movement.isWalking {
             // 帧跟实际步距绑定，低帧率时仍然走相同距离。
@@ -221,8 +235,12 @@ struct Actor {
             if blend < 0.55 {
                 let step = Int(movement.stridePhase / 15) % 4
                 pose = movement.back ? 4 : step
-                left = !movement.back && movement.facingLeft
+                left = !movement.back && !(style == .cats && movement.facingFront) && movement.facingLeft
                 y -= step.isMultiple(of: 2) ? 0 : 3
+                if feline != nil && (movement.back || movement.facingFront) {
+                    // 正面和背面把重心挪到落地的前爪上，保持卷尾和耳斑的方向。
+                    x += [0, 2.5, 0, -2.5][step]
+                }
             }
             // 从椅子上起身时先面向桌面，再侧身迈步。只移动锚点，不缩放人物。
             if blend > 0, let seat = movement.shiftSeat {
@@ -243,7 +261,7 @@ struct Actor {
                 y -= pose % 2 == 0 ? 0 : 3
             case .fishing: pose = 9
             case .meeting(let i):
-                pose = (Int(clock / 2.8) % 4 == i || (i == 0 && Int(clock / 2.8) % 2 == 0)) ? 8 : 6
+                pose = speaking(at: i) ? 8 : 6
                 left = i == 2
             case .server(let i):
                 pose = cycle(8) < 5.6 ? 4 : 9
@@ -258,10 +276,16 @@ struct Actor {
             }
             if !still && action != .fishing { y += (tick / 10) % 2 == 1 ? 1 : 0 }
         }
-        let mug = role == .iris && outfit == 0 && pose == 5 && action == .coffee
-        let image = mug ? art.irisCoffee : art[role].moving[pose]
-        let w = CGFloat(image.width) / CGFloat(image.height) * height
-        let rect = CGRect(x - w / 2, y - height, w, height)
+        let mug = style == .girls && role == .iris && outfit == 0 && pose == 5 && action == .coffee
+        let image: CGImage
+        if let feline {
+            image = art.cats.image(role, outfit: outfit, pose: feline, mirrored: left)
+        } else {
+            image = mug ? art.irisCoffee : art[role].moving[pose]
+        }
+        let h = height
+        let w = CGFloat(image.width) / CGFloat(image.height) * h
+        let rect = CGRect(x - w / 2, y - h, w, h)
         if action == .fishing {
             fish(image: image, in: rect) {
                 // 复用街机的侧坐和摆腿，让双脚和身体一起朝向右侧海面。
@@ -284,8 +308,8 @@ struct Actor {
             } else {
                 paint(image, in: rect, flipped: left)
             }
-            if pose == 5 { sip(in: rect, image: image, original: mug, left: left) }
-            if pose == 6 { read(in: rect, left: left) }
+            if pose == 5 && (feline == nil || feline == .mug) { sip(in: rect, image: image, original: mug, left: left) }
+            if pose == 6 && (feline == nil || feline == .book) { read(in: rect, left: left) }
             ornament(art, in: rect, left: left, mug: mug, profile: action == .treadmill, pose: pose)
         }
         switch action {
@@ -297,6 +321,7 @@ struct Actor {
     }
 
     private func ornament(_ art: Artwork, in rect: CGRect, left: Bool, mug: Bool, profile: Bool, pose: Int) {
+        guard style == .girls else { return }
         let w = rect.width
         let h = rect.height
         if pearl {

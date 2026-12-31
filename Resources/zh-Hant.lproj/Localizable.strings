@@ -144,6 +144,9 @@
 "client.expected" = "請選擇 %@ 目錄。僅讀取本機工作階段。";
 "client.off" = "未開啟";
 "client.checking" = "偵測中";
+"character.title" = "角色風格";
+"character.girls" = "模型娘";
+"character.cats" = "貓貓";
 "client.families" = "模型系列";
 "client.local" = "本機用戶端";
 "client.all" = "全選";

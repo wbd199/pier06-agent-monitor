@@ -144,6 +144,9 @@
 "client.expected" = "%@ フォルダを選択してください。ローカルセッションのみ読み込みます。";
 "client.off" = "オフ";
 "client.checking" = "確認中";
+"character.title" = "キャラクター";
+"character.girls" = "モデル娘";
+"character.cats" = "ねこ";
 "client.families" = "モデル系列";
 "client.local" = "ローカルクライアント";
 "client.all" = "すべて選択";

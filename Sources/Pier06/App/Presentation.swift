@@ -60,8 +60,17 @@ enum Target: Equatable {
     var onClock: Bool { self == .clock || self == .resetCard || self == .resetPin }
 }
 
+enum CharacterStyle: String, CaseIterable {
+    case girls, cats
+
+    static func read(_ prefs: PreferenceStore) -> Self {
+        Self(rawValue: prefs.string(forKey: "characterStyle") ?? "") ?? .girls
+    }
+}
+
 struct DisplayOptions: Equatable {
     var employeeMode = EmployeeMode.session
+    var characterStyle = CharacterStyle.girls
     var mode = QuotaMode.smart
     var custom: Set<String> = []
     var showTotal = true
@@ -75,6 +84,7 @@ struct DisplayOptions: Equatable {
     init() {}
     init(_ defaults: PreferenceStore) {
         employeeMode = EmployeeMode.read(defaults)
+        characterStyle = CharacterStyle.read(defaults)
         mode = QuotaMode(rawValue: defaults.string(forKey: "quotaMode") ?? "") ?? .smart
         custom = Set(defaults.stringArray(forKey: "quotas") ?? [])
         showTotal = defaults.bool(forKey: "showTotal")

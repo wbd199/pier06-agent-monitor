@@ -62,6 +62,7 @@ mkdir -p tmp/preview
 | 天色与背景 | `dawn`、`default`、`dusk`、`night`、`background`、`background-night` |
 | 团队与换班 | `projects`、`clients`、`shift`、`models`、`crowd`、`empty` |
 | 角色互动 | `idle`、`meeting`、`leisure`、`terrace` |
+| 猫猫 | `cats` 为默认场景。可在场景名前加 `cats-`，如 `cats-models`、`cats-shift`、`cats-terrace`、`cats-meeting-night` |
 | 悬停与读数 | `hover`、`monitor`、`monitor-many`、`monitor-pinned`、`reset`、`reset-all`、`boards` |
 | 显示选项 | `privacy`、`quiet`、`still` |
 

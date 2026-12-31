@@ -144,6 +144,9 @@
 "client.expected" = "Elige la carpeta %@. Solo se leen sesiones locales.";
 "client.off" = "Inactivo";
 "client.checking" = "Verificando";
+"character.title" = "Estilo de personajes";
+"character.girls" = "Chicas IA";
+"character.cats" = "Gatos";
 "client.families" = "Familias de modelos";
 "client.local" = "Clientes locales";
 "client.all" = "Seleccionar todo";

@@ -55,7 +55,7 @@ extension Actor {
     }
 
     var deskPose: DeskPose {
-        let variant = outfit % 8
+        let variant = style == .cats ? 0 : outfit % 8
         switch agent.phase {
         case .waiting:
             return DeskPose(body: 10, portrait: pearl && variant == 2 ? 2 : nil)
@@ -101,6 +101,8 @@ extension Actor {
             }
         }
         switch pose.work {
+        case .mouse where style == .cats:
+            return CGPoint(x: 2 * sin(Double(tick) * 0.18), y: tick % 13 == 5 ? 1 : 0)
         case .reading:
             let scan = CGFloat(tick % 32) / 32
             return CGPoint(x: 3 + (scan < 0.8 ? scan * 5 : (1 - scan) * 20), y: 4)

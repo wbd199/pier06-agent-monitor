@@ -16,6 +16,7 @@ final class Studio {
 
     func releaseDrawingCaches() {
         deskImages = DeskImages()
+        daylight.cats.clear()
         windowWaves = WaterStrip()
         pierWaves = WaterStrip()
         daylight.pierWater.clearCache()
@@ -130,6 +131,10 @@ final class Studio {
         self.width = width
         self.maxSize = maxSize
         choreography.reduced = options.reduced
+        if previous.characterStyle != options.characterStyle {
+            deskImages = DeskImages()
+            if options.characterStyle != .cats { daylight.cats.clear() }
+        }
         if previous.employeeMode != options.employeeMode {
             if !seating.cast.isEmpty { seatHistory[previous.employeeMode] = seating.savedSeats }
             seating = Seating(remembered: seating.wardrobe.remembered,
@@ -139,6 +144,8 @@ final class Studio {
             cast()
         } else if previous.reduced != options.reduced {
             choreography.plan(seating)
+            cast()
+        } else if previous.characterStyle != options.characterStyle {
             cast()
         }
         arrange()
@@ -240,6 +247,7 @@ final class Studio {
     private func cast() {
         if !choreography.departing.isEmpty {
             actors = choreography.departing.sorted { ($0.spot.y, $0.id) < ($1.spot.y, $1.id) }
+            for i in actors.indices { actors[i].style = options.characterStyle }
             byID = [:]
             return
         }
@@ -247,7 +255,7 @@ final class Studio {
             guard let m = choreography.visitors[a.id] else { return nil }
             return Actor(
                 agent: a, movement: m, outfit: seating.wardrobe.outfits[a.id] ?? 0, clock: choreography.seconds,
-                still: options.reduced, role: a.role)
+                still: options.reduced, role: a.role, style: options.characterStyle)
         }.sorted { ($0.spot.y, $0.id) < ($1.spot.y, $1.id) }
         byID = Dictionary(uniqueKeysWithValues: actors.map { ($0.id, $0) })
     }

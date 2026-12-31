@@ -144,6 +144,9 @@
 "client.expected" = "Wähle den Ordner %@. Nur lokale Sitzungen werden gelesen.";
 "client.off" = "Aus";
 "client.checking" = "Wird geprüft";
+"character.title" = "Figurenstil";
+"character.girls" = "KI-Mädchen";
+"character.cats" = "Katzen";
 "client.families" = "Modellfamilien";
 "client.local" = "Lokale Clients";
 "client.all" = "Alle auswählen";

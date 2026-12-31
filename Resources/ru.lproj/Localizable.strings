@@ -144,6 +144,9 @@
 "client.expected" = "Выберите папку %@. Читаются только локальные сеансы.";
 "client.off" = "Выкл.";
 "client.checking" = "Проверка";
+"character.title" = "Стиль персонажей";
+"character.girls" = "ИИ-девушки";
+"character.cats" = "Котики";
 "client.families" = "Семейства моделей";
 "client.local" = "Локальные клиенты";
 "client.all" = "Выбрать все";

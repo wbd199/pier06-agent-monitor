@@ -77,6 +77,11 @@ enum SettingSwitch: String {
         set { if newValue != employeeMode { commit("employeeMode", newValue.rawValue) } }
     }
 
+    var characterStyle: CharacterStyle {
+        get { CharacterStyle.read(prefs) }
+        set { if newValue != characterStyle { commit("characterStyle", newValue.rawValue) } }
+    }
+
     var mode: QuotaMode {
         get { QuotaMode(rawValue: prefs.string(forKey: "quotaMode") ?? "") ?? .smart }
         set {

@@ -134,9 +134,10 @@ struct Sample {
         positions = locations
     }
 
-    func scene(_ art: Artwork, width: CGFloat, scenario: String) -> Studio {
+    func scene(_ art: Artwork, width: CGFloat, scenario: String, style: CharacterStyle = .girls) -> Studio {
         let studio = Studio(art: art, seating: seating)
         var options = DisplayOptions()
+        options.characterStyle = style
         if scenario == "projects" { options.employeeMode = .project }
         if scenario == "clients" { options.employeeMode = .client }
         if ["all", "wide", "error", "crowd", "reset-all", "boards"].contains(scenario) { options.mode = .all }
@@ -169,10 +170,12 @@ func writePNG(_ image: NSBitmapImageRep, to path: String) throws {
 
 func renderPreview(_ path: String, width: Int, tick: Int, scenario name: String = "default", scale: Int = 1) throws {
     let phase = ["dawn", "dusk", "night"].first { name.hasSuffix("-" + $0) }
-    let scenario = phase.map { String(name.dropLast($0.count + 1)) } ?? name
+    let base = phase.map { String(name.dropLast($0.count + 1)) } ?? name
+    let style: CharacterStyle = base == "cats" || base.hasPrefix("cats-") ? .cats : .girls
+    let scenario = style == .girls ? base : base == "cats" ? "default" : String(base.dropFirst(5))
     let content = scenario == "monitor-many" ? "models" : scenario
     let sample = Sample(content, lighting: phase)
-    let studio = sample.scene(try Artwork(), width: CGFloat(width), scenario: scenario)
+    let studio = sample.scene(try Artwork(), width: CGFloat(width), scenario: scenario, style: style)
     // 导出实际无字底图，便于在原画坐标下核对木作、遮挡和照明。
     if scenario == "background" {
         let image = bitmap(width: width * scale, height: width * scale * 2 / 3, scale: CGFloat(scale)) {

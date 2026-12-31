@@ -23,7 +23,8 @@ struct SettingsPageView: View {
         Group {
             switch page {
             case .clients, .models:
-                ConnectionsView(state: sources, artwork: artwork, models: page == .models)
+                ConnectionsView(state: sources, artwork: artwork, models: page == .models,
+                                characterStyle: $settings.characterStyle)
                     .padding(22)
             case .studio, .readouts, .quotas, .updates:
                 ScrollView {

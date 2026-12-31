@@ -67,11 +67,12 @@ final class DeskActionTests: XCTestCase {
         var m = Movement(.desk(0), now: 0, agent: member)
         let desk = Stage.desks[0]
         let area = CGRect(desk.x - 82, desk.y - 143, 164, 160)
-        for role in Role.allCases {
+        let characters = Role.allCases.flatMap { role in CharacterStyle.allCases.map { (role, $0) } }
+        for (role, style) in characters {
             for kind in DeskGesture.Kind.allCases {
                 m.deskGesture = DeskGesture(kind: kind, start: 1, duration: 3)
                 func worker(_ time: Double, still: Bool = false) -> Actor {
-                    Actor(agent: member, movement: m, outfit: 0, clock: time, still: still, role: role)
+                    Actor(agent: member, movement: m, outfit: 0, clock: time, still: still, role: role, style: style)
                 }
                 XCTAssertNil(worker(0).activeGesture)
                 XCTAssertNil(worker(4).activeGesture)

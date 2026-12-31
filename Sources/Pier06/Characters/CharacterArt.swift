@@ -8,6 +8,18 @@ final class CharacterKit {
     private(set) lazy var seated = layout.desk.map { desk.cropping(to: $0)! }
     private(set) lazy var moving = layout.walk.map { walk.cropping(to: $0)! }
 
+    static let previewHeight: CGFloat = 86
+
+    // 裁图与原图共享像素。给设置页单独绘制一张 2× 小图，避免 SwiftUI 留住整张动作图集。
+    private(set) lazy var settingsPreview: CGImage = {
+        let frame = layout.walk[11]
+        let height = Self.previewHeight * 2
+        let width = (height * frame.width / frame.height).rounded()
+        return bitmap(width: Int(width), height: Int(height)) {
+            paint(walk.cropping(to: frame)!, in: CGRect(0, 0, width, height))
+        }.cgImage!
+    }()
+
     init(_ layout: SpriteLayout) throws {
         self.layout = layout
         desk = try Artwork.image(layout.name + "Desk", width: 1448, height: 1086)

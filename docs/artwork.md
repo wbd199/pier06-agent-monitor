@@ -11,11 +11,15 @@
 | [AppIcon.png](../Artwork/Runtime/AppIcon.png) | 白龙与码头木牌特写，构建时生成各尺寸的应用图标。菜单栏图标沿用码头木牌上的锚 |
 | [Island.png](../Artwork/Runtime/Island.png) 和 [Joinery.png](../Artwork/Runtime/Joinery.png) | 空场景与木质桌牌、码头前梁。打包时合成为 [StudioDay.png](images/Pier06-Background.png) |
 | [PearlPoses.png](../Artwork/Runtime/PearlPoses.png) | GPT 的四个独立工位特写 |
-| [DeskProps.png](../Artwork/Runtime/DeskProps.png) | 所有角色共用的手势、鼠标和杯子。载入时缩至 192 × 128 像素，袖口随服装配色 |
+| [DeskProps.png](../Artwork/Runtime/DeskProps.png) | 模型娘共用的手势、鼠标和杯子。载入时缩至 192 × 128 像素，袖口随服装配色 |
 
 [打包脚本](../Scripts/package.sh)只读取 [Artwork/Runtime](../Artwork/Runtime/) 中的美术资源。构建使用现成 PNG，无需重新生成图像或下载第三方参考图。
 
 ## 模型与造型
+
+在「设置 → 模型与角色」中选择「模型娘」或「[猫猫](#猫猫)」。风格切换后，工位和装扮编号保持不变。
+
+### 模型娘
 
 [ModelFamily](../Sources/Pier06Core/Model/Agent.swift) 根据会话中的实际模型选择角色，桌牌字母表示客户端。例如，Antigravity 中的 GPT 会话使用白龙造型，桌牌仍为 A。无法识别模型时，使用客户端的默认造型。未指定默认造型的客户端使用海绿色水手服角色。
 
@@ -36,9 +40,9 @@
 
 [GPT 的 24 套装扮](images/Pier06-Pearl-Outfits.png)共用银白发色，通过耳罩、镜框、丝带和宝石区分。正面发根位于龙角之间，侧面发根在眼睛上方的刘海分缝处，发梢向脑后弯。
 
-## 图集与动作帧
+### 图集与动作帧
 
-每个角色有两张透明图集，按从左到右、从上到下排列，每张四列三行。[SpriteLayout](../Sources/Pier06/Characters/SpriteLayout.swift) 用原图坐标记录每个动作的可见范围。各帧保留独立边界，避免角、尾巴或发饰被裁掉。
+每位模型娘有两张透明图集，按从左到右、从上到下排列，每张四列三行。[SpriteLayout](../Sources/Pier06/Characters/SpriteLayout.swift) 用原图坐标记录每个动作的可见范围。各帧保留独立边界，避免角、尾巴或发饰被裁掉。
 
 | 行 | 工位图集 `Desk` | 全身图集 `Walk` |
 | --- | --- | --- |
@@ -51,6 +55,28 @@
 ![GPT 和 Gemini 的十二种工位动作](images/Pier06-DeskActions.png)
 
 增加角色时，在 [Role 和 ModelFamily](../Sources/Pier06Core/Model/Agent.swift) 中登记映射，在 [SpriteLayout](../Sources/Pier06/Characters/SpriteLayout.swift) 中填写帧坐标，并将文件名加入[打包脚本](../Scripts/package.sh)。[角色绘制](../Sources/Pier06/Characters/Characters.swift)和[区域动作](../Sources/Pier06/Characters/Activities.swift)负责工位姿势、持物、配饰及转向。
+
+### 猫猫
+
+[九种猫的设定图](../Artwork/Concepts/Cats.png)中，每个模型对应一个品种。设置页和在空地停留时使用[透明全身像](../Artwork/Runtime/CatPortraits.png)。同一模型的第一位成员保留原版毛色，其余成员用耳尖、额头、脸颊等部位的花纹区分。每种猫有 24 个装扮编号，全部用完后会复用非原版的花纹。
+
+![每行依次是一个模型的猫猫全身像、原版工位特写和五种花纹](images/Pier06-Cats.png)
+
+| 模型 | 品种与动作图集 | 外形特征 |
+| --- | --- | --- |
+| GPT | [考曼尼猫](../Artwork/Runtime/KhaoManeeCat.png) | 银白短毛、粉耳、细卷尾 |
+| Gemini | [布偶猫](../Artwork/Runtime/RagdollCat.png) | 蓝紫长毛、异色眼、蓬松的大尾巴 |
+| Claude | [孟加拉猫](../Artwork/Runtime/BengalCat.png) | 杏橘底色、玫瑰斑、环纹尾巴 |
+| DeepSeek | [俄罗斯蓝猫](../Artwork/Runtime/RussianBlueCat.png) | 蓝灰短毛、浅蓝下巴、细长的尾巴 |
+| Kimi | [暹罗猫](../Artwork/Runtime/SiameseCat.png) | 奶油底色、深色面罩和爪子 |
+| Qwen | [苏格兰折耳猫](../Artwork/Runtime/ScottishFoldCat.png) | 淡紫虎斑、垂耳、白胸口 |
+| GLM | [日本短尾猫](../Artwork/Runtime/BobtailCat.png) | 黑白燕尾服、白色短尾球 |
+| Grok | [塞尔凯克卷毛猫](../Artwork/Runtime/SelkirkCat.png) | 香槟色卷毛、深色斑块、蓬松脸颊 |
+| MiniMax | [德文卷毛猫](../Artwork/Runtime/DevonCat.png) | 珊瑚粉、外展大耳、白尾尖 |
+
+找不到对应模型和客户端默认角色时，工作室会用海绿色的短毛猫。每种猫的动作图集包含 30 帧，[帧坐标](../Sources/Pier06/Characters/CatLayout.swift)按原图从左到右、从上到下排列。[图集按需解码](../Sources/Pier06/Characters/CatSprites.swift)，[花纹](../Sources/Pier06/Characters/CatCoat.swift)跟随头部位置和朝向。九种猫共用[动作规则](../Sources/Pier06/Characters/CatPoses.swift)。
+
+猫猫在工位上打字、操作鼠标、阅读、思考或等待，偶尔喝水、伸懒腰、揉眼睛或挠头。走动和跑步时四脚着地，在空地交流时坐下歪头、抬爪。开会、看书、玩街机和钓鱼时会坐起或站起使用道具。
 
 ## 作品出处
 

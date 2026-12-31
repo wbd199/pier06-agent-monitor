@@ -48,6 +48,7 @@ final class Artwork {
     let background: CGImage
     let pierWater: PierWater
     let pearlPins: PearlAccessory.PinCache
+    let cats: CatSprites
     let props: DeskProps
     let pearlPortraits: [Texture]
     let irisCoffee: CGImage
@@ -60,7 +61,7 @@ final class Artwork {
     var treadmillRail: Texture!
     var deckFront: [Texture] = []
 
-    static func image(_ name: String, width: Int, height: Int, thumbnail: Int? = nil) throws -> CGImage {
+    static func imageSource(_ name: String) throws -> CGImageSource {
         let file: URL
         if Bundle.main.bundleURL.pathExtension == "app" {
             guard Bundle.main.bundleIdentifier == StudioBrand.bundleIdentifier,
@@ -73,6 +74,11 @@ final class Artwork {
             file = local.appendingPathComponent("Artwork/Runtime/\(name).png")
         }
         guard let png = CGImageSourceCreateWithURL(file as CFURL, nil) else { throw ArtError.missing(name) }
+        return png
+    }
+
+    static func image(_ name: String, width: Int, height: Int, thumbnail: Int? = nil) throws -> CGImage {
+        let png = try imageSource(name)
         let image: CGImage?
         if let thumbnail {
             let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -93,6 +99,7 @@ final class Artwork {
         background = try Self.dayScene(reference)
         pierWater = try PierWater(background: background)
         pearlPins = PearlAccessory.PinCache()
+        cats = try CatSprites()
         props = try DeskProps()
         characters = try Dictionary(uniqueKeysWithValues: Role.allCases.map { role in
             (role, try CharacterKit(.layout(for: role)))
@@ -150,6 +157,7 @@ final class Artwork {
         background = lighting.render(daylight.background)
         pierWater = daylight.pierWater
         pearlPins = daylight.pearlPins
+        cats = daylight.cats
         props = daylight.props
         pearlPortraits = daylight.pearlPortraits
         irisCoffee = daylight.irisCoffee

@@ -144,6 +144,9 @@
 "client.expected" = "Choisissez le dossier %@. Seules les sessions locales sont lues.";
 "client.off" = "Désactivé";
 "client.checking" = "Vérification";
+"character.title" = "Style des personnages";
+"character.girls" = "Héroïnes IA";
+"character.cats" = "Chats";
 "client.families" = "Familles de modèles";
 "client.local" = "Clients locaux";
 "client.all" = "Tout sélectionner";

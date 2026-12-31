@@ -50,6 +50,10 @@ done
 for asset in Reference PearlPoses DeskProps {Pearl,Iris,Claude,DeepSeek,Kimi,Qwen,GLM,Grok,MiniMax,Studio}{Desk,Walk}; do
     install -m 644 "Artwork/Runtime/$asset.png" "$resources/$asset.png"
 done
+for asset in {KhaoManee,Ragdoll,Bengal,RussianBlue,Siamese,ScottishFold,Bobtail,Selkirk,Devon}Cat; do
+    sips --resampleWidth 1080 "Artwork/Runtime/$asset.png" --out "$resources/$asset.png" >/dev/null
+done
+sips --resampleWidth 900 Artwork/Runtime/CatPortraits.png --out "$resources/CatPortraits.png" >/dev/null
 install -m 644 LICENSE "$resources/Pier06-Code-LICENSE.txt"
 install -m 644 ThirdParty/AgentSpeed/LICENSE "$resources/AgentSpeed-LICENSE.txt"
 install -m 644 ThirdParty/Zstandard/LICENSE "$resources/Zstandard-LICENSE.txt"

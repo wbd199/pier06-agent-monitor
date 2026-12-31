@@ -144,6 +144,9 @@
 "client.expected" = "%@ 폴더를 선택하세요. 로컬 세션만 읽습니다.";
 "client.off" = "꺼짐";
 "client.checking" = "확인 중";
+"character.title" = "캐릭터 스타일";
+"character.girls" = "모델 소녀";
+"character.cats" = "고양이";
 "client.families" = "모델 계열";
 "client.local" = "로컬 클라이언트";
 "client.all" = "모두 선택";

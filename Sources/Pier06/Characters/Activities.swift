@@ -15,6 +15,11 @@ extension Actor {
         still ? 0 : max(0, clock - movement.arrived).truncatingRemainder(dividingBy: duration)
     }
 
+    func speaking(at index: Int) -> Bool {
+        let speaker = Int(clock / 2.8) % 4
+        return speaker == index || (index == 0 && speaker == 2)
+    }
+
     private var steering: CGFloat { sin(cycle(3.2) * .pi / 1.6) }
 
     // 脚底或椅面是支点，动作不缩放原画。游戏时身体跟摇杆，发言时朝同伴探身。
@@ -40,7 +45,8 @@ extension Actor {
     // 以裙摆下沿为支点，让图集里的鞋袜随脚摆动。裁切仅限双脚，避免带动裙边和尾巴。
     private func swingFeet(_ image: CGImage, in rect: CGRect, side: Bool, length: CGFloat, offset: CGFloat) {
         let x = rect.midX + (side ? -offset : 1.5)
-        let feet = CGRect(x - 20, rect.maxY - length, 40, length + 1)
+        let halfWidth: CGFloat = 20
+        let feet = CGRect(x - halfWidth, rect.maxY - length, 2 * halfWidth, length + 1)
         scope { ctx in
             ctx.addRect(rect.insetBy(dx: -1, dy: -1))
             ctx.addRect(feet)
@@ -56,6 +62,7 @@ extension Actor {
     }
 
     func onChair(_ image: CGImage, in rect: CGRect, side: Bool) {
+        if style == .cats { return paint(image, in: rect, flipped: side) }
         switch role {
         case .claude: return swingFeet(image, in: rect, side: side, length: 14, offset: 13)
         case .deepSeek, .kimi: return swingFeet(image, in: rect, side: side, length: 21, offset: 14)
@@ -101,17 +108,19 @@ extension Actor {
         }
     }
 
-    // 按原画中杯口和两只手的位置取独立前景。举杯时露出衣襟，蒸汽从新杯口升起。
+    // 举杯时露出衣襟，蒸汽从新杯口升起。
     func sip(in rect: CGRect, image: CGImage, original: Bool, left: Bool) {
         guard !still else { return }
         let t = cycle(5.6)
         let lift = (1 - cos(.pi * min(1, max(0, min(t - 0.6, 2.8 - t) / 0.6)))) / 2
-        let x = rect.midX + (original ? -6 : (left ? -1 : 1) * (pearl ? 8 : role == .iris ? 3 : 1))
-        let y = rect.minY + (original || pearl ? 89 : role == .iris ? 85 : 87)
-        let radius: CGFloat = original ? 20 : 18
-        let rise = lift * (original ? 12 : 10)
+        let offset: CGFloat = original ? -6 : (left ? -1 : 1) * (pearl ? 8 : role == .iris ? 3 : 1)
+        let x = rect.midX + (style == .cats ? 0 : offset)
+        let y = rect.minY + (style == .cats ? 83 : original || pearl ? 89 : role == .iris ? 85 : 87)
+        let radius: CGFloat = style == .cats ? 34 : original ? 20 : 18
+        let rise = lift * (style == .cats ? 8 : original ? 12 : 10)
         if rise > 0 {
-            let hands = CGRect(x - radius, y - rise - 1, 2 * radius, (original ? 29 : 26) + rise)
+            let depth: CGFloat = style == .cats ? 32 : original ? 29 : 26
+            let hands = CGRect(x - radius, y - rise - 1, 2 * radius, depth + rise)
             scope { ctx in
                 ctx.addPath(CGPath(roundedRect: hands, cornerWidth: 9, cornerHeight: 9, transform: nil))
                 ctx.clip()
@@ -136,13 +145,17 @@ extension Actor {
         let curl = sin(.pi * f)
         let spine = rect.midX + (left ? -1 : 1) * (pearl ? -4 : 1)
         let top: CGFloat
-        switch role {
-        case .pearl: top = rect.minY + 94
-        case .iris: top = rect.minY + 91
-        case .deepSeek: top = rect.minY + 88
-        default: top = rect.minY + 85
+        if style == .cats {
+            top = rect.minY + 91
+        } else {
+            switch role {
+            case .pearl: top = rect.minY + 94
+            case .iris: top = rect.minY + 91
+            case .deepSeek: top = rect.minY + 88
+            default: top = rect.minY + 85
+            }
         }
-        let compact = !pearl && role != .iris
+        let compact = style == .cats || (!pearl && role != .iris)
         let dx = (compact ? 20 : 23) * cos(.pi * f)
         let dy = -6 - (compact ? 7 : 15) * curl
         scope { ctx in
@@ -241,7 +254,8 @@ extension Actor {
         ellipse(CGRect(298, hit ? 549 : 546, 15, 8), hit ? 0xfaff98 : 0x49dbad)
         // 近侧手腕跟随按钮起落，盖在控制台上方。
         scope { ctx in
-            let hand = CGPoint(x: rect.midX - (pearl ? 26 : 25), y: rect.minY + (pearl ? 103 : 102))
+            let hand = CGPoint(x: rect.midX - (style == .cats ? 23 : pearl ? 26 : 25),
+                               y: rect.minY + (style == .cats ? 91 : pearl ? 103 : 102))
             ctx.translateBy(x: steering * 3, y: hit ? 2 : -3)
             ctx.addEllipse(in: CGRect(hand.x - 11, hand.y - 7, 22, 14))
             ctx.clip()

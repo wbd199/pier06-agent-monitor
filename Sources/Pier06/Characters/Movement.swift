@@ -83,6 +83,7 @@ struct Movement {
     var point: CGPoint
     var route: [CGPoint] = []
     var back = false
+    private(set) var facingFront = false
     var facingLeft = false
     var arrived: Double
     var nextBreak: Double
@@ -226,6 +227,7 @@ struct Movement {
         }
         facingLeft = entering
         back = false
+        facingFront = false
         route = []
         // 每个转角只在规划时算一次二次贝塞尔曲线，短路段不超过一半。
         for i in 1..<(path.count - 1) {
@@ -255,6 +257,7 @@ struct Movement {
             if abs(dx) > 1 { facingLeft = dx < 0 }
             // 到机柜最后一段的纵横距离恰为 2:1，舍入误差不应让背面和侧面交替闪动。
             back = dy < 0 && -dy + 0.001 >= abs(dx) * 2
+            facingFront = dy > 0 && dy + 0.001 >= abs(dx) * 2
             let length = hypot(dx, dy)
             stridePhase += min(distance, length)
             if length <= distance + 1e-7 {

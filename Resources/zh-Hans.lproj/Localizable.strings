@@ -144,6 +144,9 @@
 "client.expected" = "请选择 %@ 目录。只读取本地会话。";
 "client.off" = "未开启";
 "client.checking" = "检测中";
+"character.title" = "角色风格";
+"character.girls" = "模型娘";
+"character.cats" = "猫猫";
 "client.families" = "模型系列";
 "client.local" = "本机客户端";
 "client.all" = "全选";
