@@ -13,6 +13,51 @@ enum CatBreed: String, CaseIterable {
     case selkirk = "Selkirk"
     case devon = "Devon"
 
+    /// 纵向步帧在 138 × 153 的缓存画布上定位。前爪记录腕高、外缘与分界，后爪记录分界。
+    /// lead 是原画中两只爪底的高度差，换脚前要先抵消它。
+    var pawAnchors: (
+        wristY: CGFloat, outerX: CGFloat, frontX: CGFloat, frontLead: CGFloat, rearX: CGFloat, rearLead: CGFloat
+    ) {
+        switch self {
+        case .khaoManee:    (112, 42, 75, 7, 68, 10)
+        case .ragdoll:      (119, 48, 80, 4, 70, 5)
+        case .bengal:       (112, 42, 76, 7, 66, 4)
+        case .russianBlue:  (113, 45, 76, 7, 68, 10)
+        case .siamese:      (114, 42, 77, 7, 69, 0)
+        case .scottishFold: (115, 45, 77, 10, 67, 3)
+        case .bobtail:      (111, 37, 73, 10, 69, 7)
+        case .selkirk:      (115, 38, 75, 9, 69, 0)
+        case .devon:        (114, 48, 78, 5, 66, 11)
+        }
+    }
+
+    /// 布偶猫睁眼帧在缓存小图中的虹膜中心。打字第二拍沿用落爪时的脸。
+    static func ragdollEyes(_ index: Int) -> (left: (Int, Int), right: (Int, Int))? {
+        switch index {
+        case 0, 2: ((64, 66), (108, 62))
+        case 1: ((65, 66), (108, 62))
+        case 4: ((61, 76), (103, 61))
+        case 6: ((65, 64), (107, 60))
+        case 7: ((64, 80), (111, 76))
+        case 11: ((79, 73), (117, 56))
+        case 12: ((124, 49), (152, 46))
+        case 13: ((126, 51), (154, 48))
+        case 14: ((123, 49), (152, 45))
+        case 15: ((129, 52), (159, 48))
+        case 16: ((59, 63), (94, 61))
+        case 18: ((104, 57), (138, 47))
+        case 19: ((100, 60), (135, 51))
+        case 21: ((127, 93), (160, 85))
+        case 22: ((71, 66), (109, 64))
+        case 24: ((84, 61), (118, 49))
+        case 26: ((97, 59), (130, 47))
+        case 27: ((66, 71), (105, 55))
+        case 28: ((62, 78), (107, 67))
+        case 30: ((55, 60), (91, 68))
+        default: nil
+        }
+    }
+
     // 造型选择和在空地停留时沿用九宫格原画的全身姿势。
     var portrait: CGRect {
         let box: CGRect = switch self {

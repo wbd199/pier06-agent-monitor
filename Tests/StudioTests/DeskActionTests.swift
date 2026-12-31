@@ -80,6 +80,10 @@ final class DeskActionTests: XCTestCase {
                 XCTAssertEqual(worker(2).activeGesture?.kind, kind)
                 XCTAssertNil(worker(2).deskPose.work)
                 XCTAssertNotEqual(pixels(area) { worker(1.2).draw(art) }, pixels(area) { worker(2).draw(art) })
+                if style == .cats {
+                    // 完全抬起爪子后还应有揉眼、挠头等动作，直到收爪。
+                    XCTAssertNotEqual(pixels(area) { worker(2).draw(art) }, pixels(area) { worker(2.3).draw(art) })
+                }
             }
         }
         member.phase = .failed

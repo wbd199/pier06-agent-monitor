@@ -119,10 +119,20 @@ struct Actor {
         let breathing = still ? 0.0 : sin(Double(tick) * 0.23)
         let bob = (breathing > 0.3 ? 1.0 : (breathing < -0.7 ? -1.0 : 0.0)) * (sleeping ? 1.6 : 0.9)
         if style == .cats {
-            let sprite = art.cats.image(role, outfit: outfit, pose: catPose(pose))
+            let cat = catPose(pose)
+            let sprite = art.cats.image(role, outfit: outfit, pose: cat)
             let w: CGFloat = sleeping ? 148 : 164
             let h = w * CGFloat(sprite.height) / CGFloat(sprite.width)
-            draw(sprite, in: CGRect(x - w / 2 - (sleeping ? 9 : 0), y + bob + 7 - h, w, h), moving: moving)
+            let frame = CGRect(x - w / 2 - (sleeping ? 9 : 0), y + 7 - h, w, h)
+            if sleeping && !still {
+                // 趴睡时前爪贴住桌沿，呼吸只用三档高度，复用工位缓存。
+                let rise = (1 - cos(1.8 * catTime)).rounded() * 1.5
+                draw(sprite, in: CGRect(frame.minX, frame.minY - rise, w, h + rise))
+            } else if !still, let motion = catAtDesk(cat, pose: pose) {
+                motion.draw(sprite, in: frame)
+            } else {
+                draw(sprite, in: frame.offsetBy(dx: 0, dy: bob), moving: moving)
+            }
         } else if let original = pose.portrait {
             let sprite = art.pearlPortraits[original]
             let dx: CGFloat = [0, -1, 0, -16][original]
@@ -233,13 +243,14 @@ struct Actor {
             // 帧跟实际步距绑定，低帧率时仍然走相同距离。
             let blend = movement.chairBlend
             if blend < 0.55 {
-                let step = Int(movement.stridePhase / 15) % 4
+                let step = movement.strideFrame
                 pose = movement.back ? 4 : step
                 left = !movement.back && !(style == .cats && movement.facingFront) && movement.facingLeft
                 y -= step.isMultiple(of: 2) ? 0 : 3
                 if feline != nil && (movement.back || movement.facingFront) {
-                    // 正面和背面把重心挪到落地的前爪上，保持卷尾和耳斑的方向。
-                    x += [0, 2.5, 0, -2.5][step]
+                    // 扣除纵向步帧底部的留白，让支撑爪踩在影子上。
+                    y += 6
+                    x += [0, -2.5, 0, 2.5][step]
                 }
             }
             // 从椅子上起身时先面向桌面，再侧身迈步。只移动锚点，不缩放人物。
@@ -258,7 +269,11 @@ struct Actor {
             case .stretch: pose = cycle(6) < 4.2 ? 7 : 11
             case .treadmill:
                 pose = still ? 10 : [10, 0, 1, 2][(tick / 2) % 4]
-                y -= pose % 2 == 0 ? 0 : 3
+                if case .run(let step) = feline {
+                    y -= [0, 3, 0, 5][step]
+                } else {
+                    y -= pose % 2 == 0 ? 0 : 3
+                }
             case .fishing: pose = 9
             case .meeting(let i):
                 pose = speaking(at: i) ? 8 : 6
@@ -274,7 +289,7 @@ struct Actor {
                 left = i % 2 == 0
             case .exit, .desk: break
             }
-            if !still && action != .fishing { y += (tick / 10) % 2 == 1 ? 1 : 0 }
+            if style == .girls && !still && action != .fishing { y += (tick / 10) % 2 == 1 ? 1 : 0 }
         }
         let mug = style == .girls && role == .iris && outfit == 0 && pose == 5 && action == .coffee
         let image: CGImage
@@ -288,11 +303,14 @@ struct Actor {
         let rect = CGRect(x - w / 2, y - h, w, h)
         if action == .fishing {
             fish(image: image, in: rect) {
-                // 复用街机的侧坐和摆腿，让双脚和身体一起朝向右侧海面。
-                scope { ctx in
-                    ctx.translateBy(x: 2 * rect.midX, y: 0)
-                    ctx.scaleBy(x: -1, y: 1)
-                    onChair(image, in: rect, side: true)
+                if feline != nil {
+                    drawCatActivity(.operate, image: image, in: rect, left: false)
+                } else {
+                    scope { ctx in
+                        ctx.translateBy(x: 2 * rect.midX, y: 0)
+                        ctx.scaleBy(x: -1, y: 1)
+                        onChair(image, in: rect, side: true)
+                    }
                 }
                 ornament(art, in: rect, left: false, mug: false, profile: false, pose: pose)
             }
@@ -302,8 +320,12 @@ struct Actor {
             ellipse(CGRect(spot.x - height * 0.26, spot.y - 6, height * 0.52, 12), 0x73402d, 0.22)
         }
         scope { ctx in
-            if let action, !still { gesture(action, pose: pose, left: left, in: ctx) }
-            if action == .reading || action == .lounge || action == .arcade {
+            if let action, !still, feline == nil || action == .arcade {
+                gesture(action, pose: pose, left: left, in: ctx)
+            }
+            if let feline, action != nil {
+                drawCatActivity(feline, image: image, in: rect, left: left)
+            } else if action == .reading || action == .lounge || action == .arcade {
                 onChair(image, in: rect, side: left)
             } else {
                 paint(image, in: rect, flipped: left)

@@ -8,7 +8,7 @@ enum CatPose: Hashable {
     case cheer, worry, question
     case drink, yawn, rub, scratch
     case stride(Int), run(Int)
-    case approach, away
+    case approach(Int), away(Int)
     case chat(Int)
     case stretch, rack, sit, mug, book, explain, operate, portrait
 
@@ -42,8 +42,13 @@ extension Actor {
             }
         }
         switch pose.body {
-        case 3: return .blink
-        case 4: return .ponder
+        case 3 where pose.work != .mouse && pose.work != .reading: return .blink
+        case 4:
+            let phase = ponderingTime
+            if pose.work == .thinking && (5.9..<7).contains(phase) {
+                return (6.1..<6.35).contains(phase) ? .blink : .pause
+            }
+            return .ponder
         case 6, 7: return .sleep(side: pose.body == 7)
         case 8: return .cheer
         case 9: return .worry
@@ -62,24 +67,28 @@ extension Actor {
         guard style == .cats, desk == nil else { return nil }
         if movement.isWalking {
             if movement.chairBlend >= 0.55 { return .sit }
-            let step = Int(movement.stridePhase / 15) % 4
-            if movement.back { return .away }
-            if movement.facingFront { return .approach }
+            let step = movement.strideFrame
+            if movement.back { return .away(step) }
+            if movement.facingFront { return .approach(step) }
             return .stride(step)
         }
         switch activity {
         case .chat(let index):
-            let phase = still ? 0 : (Int(clock * 2) + index * 6) % 12
-            return .chat([0, 0, 1, 1, 0, 0, 2, 2, 0, 2, 3, 0][phase])
+            // 两只猫共用对话节奏。一只抬爪打招呼，另一只等它放下爪子再回应。
+            let t = chatTime(index)
+            return .chat(t < 0.45 ? 1 : t < 1.65 ? 2 : t < 2.1 ? 1 : 0)
         case .roaming: return .portrait
-        case .support: return .chat([0, 0, 1, 0, 2, 0, 3, 0][(tick / 12) % 8])
+        case .support:
+            if still { return .chat(0) }
+            let t = catTime.truncatingRemainder(dividingBy: 5.5)
+            return .chat(t < 0.5 ? 1 : t < 1.2 ? 2 : 0)
         case .treadmill: return .run(still ? 0 : (tick / 2) % 4)
-        case .stretch: return cycle(6) < 4.2 ? .stretch : .sit
-        case .server: return cycle(8) < 5.6 ? .rack : .operate
+        case .stretch: return .stretch
+        case .server: return .rack
         case .arcade, .fishing: return .operate
         case .reading: return .book
         case .lounge, .coffee: return .mug
-        case .meeting(let i): return speaking(at: i) ? .explain : .book
+        case .meeting(let i): return !still && speaking(at: i) ? .explain : .book
         default: return .sit
         }
     }

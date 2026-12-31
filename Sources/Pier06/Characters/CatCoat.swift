@@ -1,7 +1,7 @@
 import CoreGraphics
 import Pier06Core
 
-/// 保留原画中的明暗、轮廓、表情和道具，只改变毛色。0 号始终保留原版。
+/// 沿用原画的轮廓、表情和道具。0 号保留原始毛色，所有花纹共用同一套瞳色。
 struct CatCoat {
     let breed: CatBreed
     let fur, mark, light: Ink
@@ -137,6 +137,34 @@ struct CatCoat {
         case .russianBlue: return tabby(n, x: x, y: y)
         case .khaoManee: return marking(n, x: x, y: y)
         }
+    }
+
+    // 原稿有些动作只画了金眼。保留原有眼形与眉毛，粉金色收在瞳仁下缘。
+    func shadeEyes(_ ctx: CGContext, index: Int, mirrored: Bool) {
+        guard breed == .ragdoll, let eyes = CatBreed.ragdollEyes(index),
+              let bytes = ctx.data?.assumingMemoryBound(to: UInt8.self) else { return }
+        let radius = index < 12 || index == 27 ? 6 : 5
+        let stride = ctx.bytesPerRow
+        func tint(_ center: (Int, Int), pink: Bool) {
+            let (x, y) = center
+            guard x >= radius, y >= radius, x + radius < ctx.width, y + radius < ctx.height else { return }
+            let ink = SIMD3<Float>(35, 15, 45)
+            let iris = pink ? SIMD3<Float>(188, 83, 123) : SIMD3<Float>(192, 120, 51)
+            for dy in -radius...radius {
+                let light = min(1, max(0, Float(dy) * 2 / Float(radius)))
+                for dx in -radius...radius where dx * dx + dy * dy <= radius * radius {
+                    let pixel = bytes + (y + dy) * stride + (x + dx) * 4
+                    let red = Float(pixel[0])
+                    guard red > 60, red > Float(pixel[2]) else { continue }
+                    let rgb = ink + (iris - ink) * light * ((red - 60) / 195)
+                    pixel[0] = UInt8(rgb.x)
+                    pixel[1] = UInt8(rgb.y)
+                    pixel[2] = UInt8(rgb.z)
+                }
+            }
+        }
+        tint(eyes.left, pink: !mirrored)
+        tint(eyes.right, pink: mirrored)
     }
 
     func color(_ ctx: CGContext, outfit: Int, index: Int, rect: CGRect, flip: Bool, mirrored: Bool) {

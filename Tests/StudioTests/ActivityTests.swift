@@ -98,6 +98,37 @@ final class ActivityTests: XCTestCase {
         }
     }
 
+    func testCatsMoveWithinAPoseAndStopWithReducedMotion() throws {
+        let art = try Artwork()
+        for place in [Place.server(0), .reading, .stretch, .meeting(3)] {
+            let area = CGRect(place.point.x - 110, place.point.y - 160, 220, 165)
+            func cat(_ time: Double, still: Bool = false) -> Actor {
+                var a = actor(place, time, .codex, still: still)
+                a.style = .cats
+                return a
+            }
+            // 不画设备，也不等翻页或切换姿势，单看猫自身的动作。
+            XCTAssertEqual(cat(0).catOnFloor, cat(0.7).catOnFloor)
+            XCTAssertNotEqual(pixels(area) { cat(0).draw(art) }, pixels(area) { cat(0.7).draw(art) }, "\(place)")
+            XCTAssertEqual(pixels(area) { cat(0, still: true).draw(art) },
+                           pixels(area) { cat(3, still: true).draw(art) }, "\(place)")
+        }
+    }
+
+    func testChattingCatsTakeTurns() {
+        var speakers = Set<Int>()
+        for frame in 0..<40 {
+            let talking = (0...1).filter { seat in
+                var a = actor(.chat(seat), Double(frame) * 0.2, .codex)
+                a.style = .cats
+                return a.catOnFloor != .chat(0)
+            }
+            XCTAssertLessThanOrEqual(talking.count, 1)
+            speakers.formUnion(talking)
+        }
+        XCTAssertEqual(speakers, [0, 1])
+    }
+
     func testFishingUsesRightChairForEveryRoleAndStopsForWork() throws {
         let art = try Artwork()
         let gear = CGRect(970, 651, 209, 350)

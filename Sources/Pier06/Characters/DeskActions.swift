@@ -84,7 +84,17 @@ extension Actor {
         }
         if variant == 1 { return DeskPose(body: 11, work: work, gesture: gesture) }
         let closed = gesture?.kind == .rubEyes || gesture?.kind == .stretch || (!still && (10...11).contains(t % 62))
-        let body = closed ? 3 : (work == .typing && !still ? [1, 0, 2, 0, 1, 2, 0, 0, 0][t % 9] : 0)
+        let body: Int
+        if closed {
+            body = 3
+        } else if work != .typing || still {
+            body = 0
+        } else if style == .cats {
+            // 左右爪轮流敲键，停一拍再继续。常规 5 fps 和短动作 10 fps 保持同一节奏。
+            body = [1, 2, 1, 0, 2, 1, 2, 0, 0][(t / 2) % 9]
+        } else {
+            body = [1, 0, 2, 0, 1, 2, 0, 0, 0][t % 9]
+        }
         return DeskPose(body: body, work: work, gesture: gesture)
     }
 

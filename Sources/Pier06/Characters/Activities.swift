@@ -62,7 +62,6 @@ extension Actor {
     }
 
     func onChair(_ image: CGImage, in rect: CGRect, side: Bool) {
-        if style == .cats { return paint(image, in: rect, flipped: side) }
         switch role {
         case .claude: return swingFeet(image, in: rect, side: side, length: 14, offset: 13)
         case .deepSeek, .kimi: return swingFeet(image, in: rect, side: side, length: 21, offset: 14)

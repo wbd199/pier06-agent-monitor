@@ -61,6 +61,81 @@ import XCTest
         }
     }
 
+    func testRagdollKeepsDarkPupilsAndEyeColorsWhenTurning() throws {
+        let cats = try CatSprites()
+        for (pose, index) in [(CatPose.typing(0), 0), (.stride(0), 12), (.sit, 18), (.portrait, 30)] {
+            let eyes = try XCTUnwrap(CatBreed.ragdollEyes(index))
+            for outfit in [0, 4] {
+                for mirrored in [false, true] {
+                    let image = cats.image(.iris, outfit: outfit, pose: pose, mirrored: mirrored)
+                    let data = try XCTUnwrap(image.dataProvider?.data) as Data
+                    let centers = mirrored ? [eyes.right, eyes.left] : [eyes.left, eyes.right]
+                    for (side, center) in centers.enumerated() {
+                        let pupil = center.1 * image.bytesPerRow + center.0 * 4
+                        XCTAssertLessThan(data[pupil], 65, "\(pose)")
+                        // 屏幕左侧偏粉，右侧偏金。镜像在小图取出后由场景完成。
+                        let rim = pupil + 2 * image.bytesPerRow
+                        XCTAssertEqual(data[rim + 2] > data[rim + 1], side == 0, "\(pose)")
+                    }
+                }
+            }
+        }
+    }
+
+    func testTypingMovesTheVisiblePawWithoutFlippingTheFace() throws {
+        let cats = try CatSprites()
+        for role in Role.allCases {
+            let rest = cats.image(role, outfit: 1, pose: .typing(0))
+            let key = cats.image(role, outfit: 1, pose: .typing(2))
+            func crop(_ image: CGImage, _ area: CGRect) -> Data {
+                pixels(area) { paint(image, in: CGRect(0, 0, 168, 141)) }
+            }
+            let face = CGRect(0, 0, 168, 84)
+            let paw = CGRect(46, 96, 32, 36)
+            XCTAssertEqual(crop(rest, face), crop(key, face), "\(role)")
+            XCTAssertNotEqual(crop(rest, paw), crop(key, paw), "\(role)")
+        }
+    }
+
+    func testVerticalCatStepsFollowDistanceAtBothRefreshRates() {
+        let agent = Agent(key: "walker", source: .codex, phase: .idle, updated: Date())
+        for direction: CGFloat in [-1, 1] {
+            for framesPerTick in [1, 2] {
+                var actor = Actor(
+                    agent: agent, movement: Movement(.desk(0), now: 0, agent: agent),
+                    outfit: 0, clock: 0, still: false, role: .pearl, style: .cats)
+                actor.movement.route = [CGPoint(x: actor.spot.x, y: actor.spot.y + 200 * direction)]
+                let dt = Double(framesPerTick) / 10
+                for i in 1...4 {
+                    actor.movement.step(dt, time: Double(i) * dt, pace: 150)
+                    let step = i * framesPerTick % 4
+                    XCTAssertEqual(actor.catOnFloor, direction < 0 ? .away(step) : .approach(step))
+                }
+            }
+        }
+    }
+
+    func testVerticalSpritesAlternateThePlantedPaw() throws {
+        let cats = try CatSprites()
+        for role in Role.allCases {
+            for step in 0..<4 {
+                for pose in [CatPose.approach(step), .away(step)] {
+                    let image = cats.image(role, outfit: 0, pose: pose)
+                    let data = try XCTUnwrap(image.dataProvider?.data) as Data
+                    // 只比较爪底，跳过两只前爪重叠的中线。
+                    func sole(_ columns: Range<Int>) -> Int? {
+                        (0..<image.height).last { y in
+                            columns.contains { x in data[y * image.bytesPerRow + x * 4 + 3] >= 128 }
+                        }
+                    }
+                    let left = try XCTUnwrap(sole(40..<62))
+                    let right = try XCTUnwrap(sole(80..<102))
+                    XCTAssertGreaterThan(step < 2 ? left - right : right - left, 3, "\(role) \(pose)")
+                }
+            }
+        }
+    }
+
     func testCatsUseModelColorsAndDistinctMarkingsAtSmallSize() throws {
         let cats = try CatSprites()
         let coats = Role.allCases.map { CatCoat($0) }
@@ -71,7 +146,7 @@ import XCTest
             XCTAssertEqual(Set(colors).count, colors.count)
         }
         for role in Role.allCases {
-            for pose in [CatPose.typing(0), .stride(0), .away] {
+            for pose in [CatPose.typing(0), .stride(0), .away(0)] {
                 var heads = Set<Data>()
                 for outfit in 0..<Wardrobe.variants {
                     let image = cats.image(role, outfit: outfit, pose: pose)
@@ -92,10 +167,10 @@ import XCTest
         var poses: [CatPose] = [
             .portrait, .typing(0), .typing(1), .typing(2), .blink, .mouse, .scan, .ponder, .pause,
             .drink, .rub, .scratch, .yawn, .cheer, .worry, .question, .sleep(side: true), .sleep(side: false),
-            .approach, .away, .sit, .rack, .book, .mug, .explain, .operate, .stretch,
+            .sit, .chat(0), .chat(1), .chat(2), .rack, .book, .mug, .explain, .operate, .stretch,
         ]
         for step in 0..<4 {
-            poses += [.chat(step), .stride(step), .run(step)]
+            poses += [.stride(step), .run(step), .approach(step), .away(step)]
         }
         for role in Role.allCases where role != .studio {
             for pose in poses {

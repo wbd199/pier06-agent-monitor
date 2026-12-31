@@ -91,6 +91,7 @@ struct Movement {
     var phaseBegan: Double
     var deskGesture: DeskGesture?
     var stridePhase: CGFloat = 0
+    var strideFrame: Int { Int(stridePhase / 15) % 4 }
     private(set) var shiftSeat: Int?
     var chairBlend: CGFloat {
         guard isWalking, let shiftSeat else { return 0 }
