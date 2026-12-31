@@ -44,6 +44,9 @@ if LC_ALL=C grep -aFq -e "$PWD/" -e "$HOME/" -e '/Users/' "$app/Contents/MacOS/P
 fi
 install -m 644 Scripts/Info.plist "$app/Contents/Info.plist"
 "$binary" --preview "$resources/StudioDay.png" 1536 0 background
+for localization in Resources/*.lproj; do
+    ditto "$localization" "$resources/${localization##*/}"
+done
 for asset in Reference PearlPoses DeskProps {Pearl,Iris,Claude,DeepSeek,Kimi,Qwen,GLM,Grok,MiniMax,Studio}{Desk,Walk}; do
     install -m 644 "Artwork/Runtime/$asset.png" "$resources/$asset.png"
 done

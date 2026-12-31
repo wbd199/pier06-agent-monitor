@@ -64,7 +64,7 @@ struct SolarDay: Equatable {
             let c = clock.dateComponents([.hour, .minute], from: date)
             return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
         }
-        return "日出 \(time(sunrise)) · 日落 \(time(sunset))"
+        return L("light.sun", time(sunrise), time(sunset))
     }
 
     func phase(at date: Date) -> (value: Double, morning: Bool) {

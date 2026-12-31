@@ -13,7 +13,7 @@ enum WallDisplay {
     ]
 
     static func number(_ string: String, center: CGPoint, step: CGFloat, ink: Ink) {
-        func cells(_ ch: Character) -> Int { ch == "." || ch == "," ? 2 : 5 }
+        func cells(_ ch: Character) -> Int { ch == "." || ch == "," || ch.isWhitespace ? 2 : 5 }
         let length = string.reduce(-2) { $0 + cells($1) + 2 }
         scope { ctx in
             ctx.setShouldAntialias(false)
@@ -24,7 +24,7 @@ enum WallDisplay {
                 if ch == "." || ch == "," {
                     ctx.fill(CGRect(x, y + step * 5, 2 * step, 2 * step))
                     if ch == "," { ctx.fill(CGRect(x, y + step * 7, step, step)) }
-                } else {
+                } else if !ch.isWhitespace {
                     let glyph = digits[ch.wholeNumberValue ?? 10]
                     for row in 0..<7 {
                         for col in 0..<5 where glyph[row] & (16 >> col) != 0 {
@@ -160,6 +160,8 @@ extension Studio {
         let box = layout.dock
         let wood = WoodSigns(lighting)
         let unit = min(1.03, layout.statusScale)
+        // 中文保留「3 主任务」，其他语言以标签开头，数字独立于名词的单复数。
+        let direction: CGFloat = Localization.current.isChinese ? 1 : -1
         for (filter, r) in layout.status {
             let y = box.midY - box.height * 0.025
             if filter != .all {
@@ -175,19 +177,22 @@ extension Studio {
                 let alert = snapshot.count(.failure) > 0
                 let tint: Ink = alert ? wood.failure
                     : (snapshot.metrics.platforms.contains(where: snapshot.readable) ? wood.active : wood.ink)
-                let mark = alert && r.width < 58 ? "06" : StudioBrand.name
+                let mark = StudioBrand.signName
                 let s = 13.5 * unit
                 let nameWidth = widthOf(mark, size: s, weight: .heavy)
-                let w = min(r.width - 2, nameWidth + 19 * unit)
+                let w = min(r.width - 3, nameWidth + 19 * unit)
                 let x = r.midX - w / 2
                 scope { ctx in
                     ctx.translateBy(x: x + 7 * unit, y: y)
                     ctx.scaleBy(x: unit, y: unit)
                     drawAnchor(x: 0, y: 0, metal: tint)
                 }
-                let room = w - 17 * unit
-                wood.engraved(mark, x: r.midX + 8.5 * unit, y: y, width: room + 1,
-                              size: s * min(1, room / nameWidth), weight: .heavy)
+                // 较长的本地名称只收窄字宽，保留与旁边读数一致的字高。
+                scope { ctx in
+                    ctx.translateBy(x: r.midX + 8.5 * unit, y: y)
+                    ctx.scaleBy(x: min(1, (w - 17 * unit) / nameWidth), y: 1)
+                    wood.engraved(mark, x: 0, y: 0, width: nameWidth + 1, size: s, weight: .heavy)
+                }
                 continue
             }
             let n = String(snapshot.count(filter))
@@ -195,13 +200,14 @@ extension Studio {
             let size = (n.count > 2 ? 13 : 15) * unit
             let labelSize = 12.7 * unit
             let number = widthOf(n, size: size, weight: .heavy, digits: true)
-            let label = widthOf(filter.rawValue, size: labelSize, weight: .bold)
+            let title = filter.signTitle
+            let label = widthOf(title, size: labelSize, weight: .bold)
             let gap = 3.5 * unit
             let fit = min(1, (r.width - 3) / (label + number + gap))
-            wood.engraved(n, x: r.midX - (label + gap) * fit / 2, y: y,
+            wood.engraved(n, x: r.midX - direction * (label + gap) * fit / 2, y: y,
                           width: number * fit + 1, size: size * fit, weight: .heavy,
                           color: n == "0" ? wood.ink : accent, digits: true)
-            wood.engraved(filter.rawValue, x: r.midX + (number + gap) * fit / 2, y: y,
+            wood.engraved(title, x: r.midX + direction * (number + gap) * fit / 2, y: y,
                           width: label * fit + 1, size: labelSize * fit)
         }
     }

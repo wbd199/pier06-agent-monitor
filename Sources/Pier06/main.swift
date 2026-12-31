@@ -5,16 +5,17 @@ func printStatus(_ snapshot: Snapshot) {
     for source in Source.allCases where snapshot.metrics.platforms.contains(source.platform) {
         if source == .ide, snapshot.feeds[source] == .missing { continue }
         let records = snapshot.agents.filter { $0.source == source }
-        let counts = Dictionary(grouping: records, by: \.phase).map { "\($0.key.rawValue) \($0.value.count)" }
+        let counts = Dictionary(grouping: records, by: \.phase).map { "\($0.key.localizedTitle) \($0.value.count)" }
             .sorted()
         print(
-            source.rawValue, snapshot.feeds[source]?.rawValue ?? "—", counts.joined(separator: " · "),
-            "子会话 \(records.filter(\.isChild).count)")
+            source.localizedName, snapshot.feeds[source]?.localizedTitle ?? "—", counts.joined(separator: " · "),
+            L("status.children", String(records.filter(\.isChild).count)))
     }
 }
 
 let args = CommandLine.arguments
 if args.contains("--status") {
+    Localization.select(AppLanguage.read(UserDefaults.standard))
     let plan = ConnectionPlan.load(UserDefaults.standard)
     let reader = Reader(keepRecent: true, plan: plan)
     var snapshot = autoreleasepool { reader.snapshot() }
@@ -23,10 +24,10 @@ if args.contains("--status") {
     for source in snapshot.metrics.platforms {
         let available = snapshot.metrics.today[source] != nil && !snapshot.metrics.pending.contains(source)
         print(
-            source.displayName, "今日输出记录", available ? "已读取" : "暂无",
-            snapshot.metrics.incomplete.contains(source) ? "部分缺失" : "")
+            source.localizedName, L("status.output"), available ? L("status.read") : L("status.none"),
+            snapshot.metrics.incomplete.contains(source) ? L("status.missing") : "")
     }
-    if snapshot.metrics.platforms.contains(.codex) { print("Codex 额度窗口", snapshot.metrics.codexLimits.filter { $0.used != nil }.count) }
+    if snapshot.metrics.platforms.contains(.codex) { print(L("status.windows"), snapshot.metrics.codexLimits.filter { $0.used != nil }.count) }
     exit(0)
 }
 

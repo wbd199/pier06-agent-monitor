@@ -176,7 +176,25 @@ public struct Agent: Equatable, Sendable, Identifiable {
     public var action: String
     public var updated: Date
     public var model: String
-    public var title: String
+    // 保留标题来源。切换界面语言时只重新生成占位名称，不改用户标题。
+    fileprivate enum SessionTitle: Equatable, Sendable {
+        case provided(String)
+        case collaboration(parent: String, index: Int)
+        case unnamed
+    }
+    fileprivate var sessionTitle: SessionTitle
+    public var title: String {
+        get { formattedTitle(session: "会话", collaboration: "协作") }
+        set { sessionTitle = .provided(newValue) }
+    }
+    public func formattedTitle(session: String, collaboration: String) -> String {
+        switch sessionTitle {
+        case .provided(let value): return value
+        case .collaboration(let parent, let index):
+            return parent + " · " + collaboration + " " + String(format: "%02d", index)
+        case .unnamed: return session + " #" + shortID
+        }
+    }
     public var began: Date?
     public var ended: Date?
     public var waitSeconds: TimeInterval
@@ -218,7 +236,7 @@ public struct Agent: Equatable, Sendable, Identifiable {
         self.action = action
         self.updated = updated
         self.model = model
-        self.title = title
+        self.sessionTitle = .provided(title)
         self.began = began
         self.ended = ended
         self.waitSeconds = waitSeconds
@@ -314,18 +332,18 @@ public struct Snapshot: Equatable, Sendable {
                 current = agent.source.agentID(parent)
             }
         }
-        var childTitles: [String: String] = [:]
+        var childTitles: [String: Agent.SessionTitle] = [:]
         var sequence: [String: Int] = [:]
         for a in unique.values.filter({ $0.isChild && $0.title.isEmpty }).sorted(by: { $0.key < $1.key }) {
             guard let parent = a.parent, let title = unique[a.source.agentID(parent)]?.title, !title.isEmpty
             else { continue }
             let key = a.source.agentID(parent)
             sequence[key, default: 0] += 1
-            childTitles[a.id] = title + " · 协作 " + String(format: "%02d", sequence[key]!)
+            childTitles[a.id] = .collaboration(parent: title, index: sequence[key]!)
         }
         agents = unique.values.map { a in
             var a = a
-            if a.title.isEmpty { a.title = childTitles[a.id] ?? "会话 #" + a.shortID }
+            if a.title.isEmpty { a.sessionTitle = childTitles[a.id] ?? .unnamed }
             return a
         }.sorted { a, b in
             if a.phase.priority != b.phase.priority { return a.phase.priority < b.phase.priority }

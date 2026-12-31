@@ -4,7 +4,10 @@ import Pier06Core
 enum StudioBrand {
     static let bundleIdentifier = "local.pier06.studio"
     static let name = "Pier 06"
-    static let title = name + " · 六号码头"
+    static var signName: String { L("sign.name") }
+    static var title: String {
+        Localization.current.isChinese ? name + " · " + signName : name
+    }
 
     @MainActor static let menuIcon: NSImage = {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { box in
@@ -27,8 +30,8 @@ enum MenuReadout: Hashable {
 
     var title: String {
         switch self {
-        case .tasks: return "任务数"
-        case .speed(let platform): return "实时速度 · " + (platform?.displayName ?? "全部客户端")
+        case .tasks: return L("reading.tasks")
+        case .speed(let platform): return L("reading.speed") + " · " + (platform?.localizedName ?? L("reading.all"))
         }
     }
 
@@ -86,22 +89,25 @@ struct DisplayOptions: Equatable {
 }
 
 extension EmployeeMode {
+    var title: String { L("group." + rawValue) }
     static func read(_ prefs: PreferenceStore) -> Self {
         Self(rawValue: prefs.string(forKey: "employeeMode") ?? "") ?? .session
     }
     var seatsKey: String { self == .session ? "deskPositions" : "deskPositions." + rawValue }
     var hint: String {
         switch self {
-        case .session: return "每个会话对应一名员工。协作成员在工作期间临时加入。"
-        case .project: return "同一项目的会话共用一名员工，跨客户端合并。点击员工可查看组内会话。"
-        case .client: return "每个客户端对应一名员工。Antigravity 的桌面、CLI 和 IDE 合并显示。"
+        case .session: return L("group.sessionHint")
+        case .project: return L("group.projectHint")
+        case .client: return L("group.clientHint")
         }
     }
 }
 
 extension EmployeeGroup {
     func label(concealed: Bool, mode: EmployeeMode) -> String {
-        mode == .client ? employee.source.brand : Display.shortProject(employee, concealed: concealed)
+        if mode == .client { return employee.source.platform.localizedName }
+        if !concealed, employee.id.hasPrefix("unassigned/") { return L("group.unassigned") }
+        return Display.shortProject(employee, concealed: concealed)
     }
     func rate(in snapshot: Snapshot, mode: EmployeeMode) -> Rate? {
         if mode == .client { return snapshot.shownRate(employee.source.platform) }
@@ -114,30 +120,37 @@ extension EmployeeGroup {
 }
 
 enum Display {
+    static func summary(_ snapshot: Snapshot, includeZeroErrors: Bool = true) -> String {
+        let errors = snapshot.count(.failure)
+        var values = [L("count.running", String(snapshot.running)), L("count.waiting", String(snapshot.waiting))]
+        if errors > 0 || includeZeroErrors { values.append(L("count.errors", String(errors))) }
+        return values.joined(separator: " · ")
+    }
+
     static func speed(_ rate: Rate?) -> String {
         guard let rate, rate.value.isFinite, rate.value >= 0 else { return "--" }
         return rate.value < 10_000 ? String(Int(rate.value.rounded())) : compact(Int(min(1e15, rate.value)))
     }
     static func number(_ output: Int?) -> String {
         guard let output else { return "--" }
-        return output.formatted(.number.locale(Locale(identifier: "en_US")))
+        return output.formatted(.number.locale(Localization.current.locale))
     }
     static func compact(_ output: Int?) -> String {
         guard let output else { return "--" }
         for (base, letter) in [(1_000_000_000, "B"), (1_000_000, "M"), (1000, "k")] where output >= base {
             let value = Double(output) / Double(base)
-            return String(format: value >= 100 ? "%.0f" : "%.1f", value).replacingOccurrences(of: ".0", with: "")
-                + letter
+            return value.formatted(.number.locale(Localization.current.locale)
+                .grouping(.never).precision(.fractionLength(0...(value >= 100 ? 0 : 1)))) + letter
         }
         return String(output)
     }
     static func duration(_ seconds: TimeInterval?) -> String {
         guard let seconds, seconds.isFinite, seconds >= 0 else { return "--" }
         let s = Int(min(seconds, 1e10))
-        if s >= 86400 { return "\(s/86400)天 \(s/3600%24)时" }
-        if s >= 3600 { return String(format: "%d时 %02d分", s / 3600, s / 60 % 60) }
-        if s >= 60 { return String(format: "%d分 %02d秒", s / 60, s % 60) }
-        return "\(s)秒"
+        if s >= 86400 { return String(s / 86400) + L("time.day") + " " + String(s / 3600 % 24) + L("time.hour") }
+        if s >= 3600 { return String(format: "%d%@ %02d%@", s / 3600, L("time.hour"), s / 60 % 60, L("time.minute")) }
+        if s >= 60 { return String(format: "%d%@ %02d%@", s / 60, L("time.minute"), s % 60, L("time.second")) }
+        return String(s) + L("time.second")
     }
     static func percent(_ percent: Double?) -> String {
         guard let value = percent else { return "--" }
@@ -150,7 +163,12 @@ enum Display {
         let cal = Calendar.current
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: now), to: cal.startOfDay(for: date)).day
         let d = cal.dateComponents([.month, .day, .hour, .minute], from: date)
-        let label = days == 0 ? "今天" : (days == 1 ? "明天" : "\(d.month ?? 0)/\(d.day ?? 0)")
+        let label: String
+        switch days {
+        case 0: label = L("time.today")
+        case 1: label = L("time.tomorrow")
+        default: label = date.formatted(.dateTime.locale(Localization.current.locale).month(.defaultDigits).day())
+        }
         return label + String(format: " %02d:%02d", d.hour ?? 0, d.minute ?? 0)
     }
     static func shortProject(_ agent: Agent, concealed: Bool) -> String {
@@ -232,8 +250,8 @@ struct Dashboard {
         let strip = CGRect(beam.minX * scale, beam.minY * scale, beam.width * scale, beam.height * scale)
         dock = strip
         let slots: [(MemberFilter, CGFloat)] =
-            [(.all, failure ? 57 : 77), (.main, 61), (.collaboration, 61), (.waiting, 61)]
-            + (failure ? [(.failure, 49)] : [])
+            [(.all, 77), (.main, 61), (.collaboration, 61), (.waiting, 61)]
+            + (failure ? [(.failure, 53)] : [])
         let total = slots.reduce(CGFloat(0)) { $0 + $1.1 }
         let end = 26 * scale
         let factor = (strip.width - end * 2) / total

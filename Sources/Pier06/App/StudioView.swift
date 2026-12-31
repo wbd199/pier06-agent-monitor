@@ -165,7 +165,14 @@ final class StudioView: NSView {
         for canvas in [picture, clockFace, tags, animation, wall, dock, tooltip] { addSubview(canvas) }
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel(StudioBrand.title + "，打开成员列表")
+        refreshAccessibility()
+    }
+
+    func refreshAccessibility() {
+        setAccessibilityLabel(L("access.members", StudioBrand.title))
+        setAccessibilityValue(Display.summary(scene.snapshot))
+        (monitorPanel?.contentView as? BoardView)?.refreshAccessibility()
+        (resetPanel?.contentView as? BoardView)?.refreshAccessibility()
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -313,7 +320,7 @@ final class StudioView: NSView {
         let lighting = scene.lighting
         let previous = scene.snapshot.agents
         scene.update(snapshot, at: date)
-        setAccessibilityValue("\(snapshot.running) 工作中，\(snapshot.waiting) 待确认，\(snapshot.count(.failure)) 异常")
+        setAccessibilityValue(Display.summary(snapshot))
         guard displayActive else { return }
         if let edgeTab {
             edgeTab.update(scene, visible: visible)
@@ -542,7 +549,11 @@ private final class BoardView: NSView {
             options: [.activeAlways, .mouseMoved, .mouseEnteredAndExited, .inVisibleRect], owner: self, userInfo: nil))
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel(kind == .clock ? "固定或取消固定额度与重置时间" : "固定或取消固定数据大屏")
+        refreshAccessibility()
+    }
+
+    func refreshAccessibility() {
+        setAccessibilityLabel(kind == .clock ? L("access.clock") : L("access.wall"))
     }
 
     required init?(coder: NSCoder) { fatalError() }

@@ -99,13 +99,13 @@ private struct LocationCache: Codable {
 
         switch mode {
         case .fixed:
-            show(nil, "清晨 05:30–07:00 · 黄昏 17:00–19:00")
+            show(nil, L("light.times"))
         case .city:
             guard let city = selectedCity else {
-                show(nil, "请选择城市。选定前使用固定时间。")
+                show(nil, L("light.noCity"))
                 return
             }
-            calculate(city.point, day: day.start, zone: zone, source: city.name + "当地")
+            calculate(city.point, day: day.start, zone: zone, source: L("light.localCity", city.localizedName))
         case .automatic:
             if locator == nil {
                 locator = makeLocator()
@@ -115,7 +115,7 @@ private struct LocationCache: Codable {
                 cancelRequest()
                 clearLocation()
                 canAuthorize = locator?.authorization == .notDetermined
-                show(nil, canAuthorize ? "未授权定位，使用固定时间。" : "定位未开启，使用固定时间。可手动选城市。")
+                show(nil, canAuthorize ? L("light.notAllowed") : L("light.off"))
                 return
             }
             if cache?.zone != zone.identifier || (cache?.attempted ?? .distantPast) > now {
@@ -140,9 +140,9 @@ private struct LocationCache: Codable {
             if let pending { refreshAt = min(refreshAt, pending.deadline) }
             if let point = state.point {
                 let current = state.measured.map { day.contains($0) } ?? false
-                calculate(point, day: day.start, zone: zone, source: current ? "所在地" : "沿用上次位置")
+                calculate(point, day: day.start, zone: zone, source: current ? L("light.here") : L("light.last"))
             } else {
-                show(nil, pending == nil ? "暂时无法定位，使用固定时间。明天再试。" : "正在获取大致位置，暂用固定时间。")
+                show(nil, pending == nil ? L("light.failed") : L("light.locating"))
             }
             if request, let id = pending?.id {
                 locator.request { [weak self] location in self?.received(location, id: id) }
@@ -172,7 +172,7 @@ private struct LocationCache: Codable {
         if let result = calculation?.result {
             show(result, source + " · " + result.label(in: zone))
         } else {
-            show(nil, "当地今天没有完整的日出日落，使用固定时间。")
+            show(nil, L("light.incomplete"))
         }
     }
 

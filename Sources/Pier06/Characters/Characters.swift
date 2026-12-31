@@ -72,17 +72,17 @@ struct Actor {
     }
     var subtitle: String {
         if agent.phase == .waiting || agent.phase == .failed || agent.phase == .unknown {
-            return agent.displayAction
+            return agent.localizedAction
         }
         if movement.isWalking {
-            if agent.phase == .busy { return agent.displayAction + " · 走动中" }
-            return "走动中"
+            if agent.phase == .busy { return agent.localizedAction + " · " + L("place.walk") }
+            return L("place.walk")
         }
-        if agent.phase == .idle { return sleeping ? "打盹" : movement.place.label }
+        if agent.phase == .idle { return sleeping ? L("place.nap") : movement.place.label }
         if agent.phase == .busy && movement.place.seat == nil {
-            return movement.place.label + " · " + agent.displayAction
+            return movement.place.label + " · " + agent.localizedAction
         }
-        return agent.displayAction
+        return agent.localizedAction
     }
 
     func draw(_ art: Artwork, using cache: DeskImages? = nil) {

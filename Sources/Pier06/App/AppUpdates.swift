@@ -19,7 +19,7 @@ final class AppUpdates: NSObject, ObservableObject, SPUStandardUserDriverDelegat
 
     static func version(in info: [String: Any]) -> String {
         guard let name = info["CFBundleShortVersionString"] as? String,
-              let build = info["CFBundleVersion"] as? String else { return "源码构建" }
+              let build = info["CFBundleVersion"] as? String else { return L("update.source") }
         let suffix = (info["Pier06Prerelease"] as? String).map { "-\($0)" } ?? ""
         return "\(name)\(suffix) (\(build))"
     }
@@ -31,8 +31,8 @@ final class AppUpdates: NSObject, ObservableObject, SPUStandardUserDriverDelegat
     }
 
     var menuTitle: String {
-        if let version = availableVersion { return "查看更新 \(version)…" }
-        return "检查更新…"
+        if let version = availableVersion { return L("update.view", version) }
+        return L("update.check")
     }
 
     @MainActor func start() {

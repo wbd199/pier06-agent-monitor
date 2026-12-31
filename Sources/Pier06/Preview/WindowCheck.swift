@@ -466,12 +466,12 @@ extension Desktop {
             click("resetPin")
             check(view.resetPanel == nil && view.monitorPanel == nil, "小窗暂时收起常驻浮窗")
             view.pictureHover.setExpanded(true)
-            check(island.frame.size == CGSize(width: 480, height: 320) && island.frame.contains(mini)
+            check(island.frame.size == restored.size && island.frame.contains(mini)
                   && view.resetPanel != nil && view.monitorPanel != nil, "展开恢复两个浮窗")
             click("monitorPin")
             click("resetPin")
-            options(menu, "展开大小", widths, selected: "480 pt").performActionForItem(at: 1)
-            check(scene.layout.room.width == 624 && scene.seating.seats == seats, "展开尺寸与工位")
+            options(menu, "展开大小", widths, selected: "624 pt").performActionForItem(at: 0)
+            check(scene.layout.room.width == 480 && scene.seating.seats == seats, "展开尺寸与工位")
             view.pictureHover.setExpanded(false)
             check(island.frame == mini, "画中画缩回原位")
             island.setFrameOrigin(CGPoint(x: area.minX + 2, y: mini.minY))
@@ -503,7 +503,10 @@ extension Desktop {
             settings.flag(.hideAtEdge).wrappedValue = false
             check(!view.showingTab && island.frame.size == mini.size, "关闭收纳仍然吸附")
             click("pictureInPicture")
-            check(island.frame == restored && island.level == .normal && settings.width == 624, "恢复普通窗口")
+            let resized = StudioPosition(frame: restored, visible: area)
+                .frame(size: CGSize(width: 480, height: 320), visible: area)
+            check(island.frame == resized && island.level == .normal, "普通窗口沿用画中画的展开大小")
+            options(context, "工作室大小", widths, selected: "480 pt").performActionForItem(at: 1)
             click("pictureInPicture")
             check(island.frame.minX == area.minX && island.level == .floating && settings.width == 624, "记住小窗位置")
             settings.flag(.hideAtEdge).wrappedValue = true
@@ -791,6 +794,16 @@ extension Desktop {
                             check(scene.solarDay != nil && light.status.contains("日出") && light.status.contains("日落"),
                                   "手选城市立即更新场景")
                             save(panel, as: "daylight-city")
+                            let seats = scene.seating.seats
+                            self.settings.language = .english
+                            self.menuNeedsUpdate(self.menu)
+                            check(panel.title == "Pier 06 · Studio" && panel.toolbar?.items.first?.label == "Studio"
+                                  && self.menu.items.contains { $0.title == "Settings…" }
+                                  && light.status.contains("Beijing") && light.status.contains("Sunrise"),
+                                  "打开设置时切换语言，菜单、工具栏与日照同步更新")
+                            self.settings.language = .simplified
+                            check(light.status.contains("北京") && scene.seating.seats == seats,
+                                  "切回中文不改变城市和工位")
                             light.select(.fixed)
                             check(scene.solarDay == nil && scene.lighting == original, "恢复原有固定时段")
                         }

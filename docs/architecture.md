@@ -10,6 +10,7 @@
 | [Sources/Pier06Core](../Sources/Pier06Core/) | 客户端接入、事件处理、用量和工位分配 |
 | [Tests](../Tests/) | 核心逻辑测试和场景测试，运行方法见[构建与测试](testing.md) |
 | [Artwork](../Artwork/) | 概念原画和构建所需的 PNG，详见[美术资源](artwork.md) |
+| [Resources](../Resources/) | 各语言的界面文案和系统定位权限说明 |
 | [Scripts](../Scripts/) | 组装应用包、生成图标、签名和[生成更新清单](releases.md) |
 | [ThirdParty](../ThirdParty/) | 第三方来源说明、许可证和 Zstandard 解码器 |
 | [docs](./) | 使用指南、技术说明和[预览媒体](images/) |

@@ -17,7 +17,7 @@ struct ResetCard {
         let face = layout.convert(WallClock.bounds)
         let dial = face.inset(-max(3, (26 - face.width) / 2))
         clock = dial
-        let width: CGFloat = 330
+        let width: CGFloat = Localization.current.needsMoreSpace ? 390 : 330
         let upper = other?.minY ?? dial.minY
         let lower = other?.maxY ?? dial.maxY
         let headroom = available.map { upper - $0.minY } ?? .infinity
@@ -36,7 +36,8 @@ struct ResetCard {
         }
         let y = above ? floor(upper - height - 7) : ceil(lower + 7)
         box = CGRect(x, y, width, height)
-        pin = CGRect(x + width - 89, y + 4, 72, 24)
+        let pinWidth: CGFloat = Localization.current.needsMoreSpace ? 88 : 72
+        pin = CGRect(x + width - 17 - pinWidth, y + 4, pinWidth, 24)
         frame = CGRect(x - 4, y - (above ? 4 : 9), width + 8, height + 13).integral
     }
 
@@ -67,12 +68,12 @@ struct ResetCard {
         rounded(CGRect(link.minX + 3, link.minY + 1, 2, 9), 1, 0xffe49a)
         finish.drawFrame(box, header: Self.header, sky: box.midX + 10)
         drawAnchor(x: box.minX + 29, y: pin.midY, metal: finish.anchor)
-        text("额度与重置", x: box.minX + 42, y: pin.midY + 0.5, size: 13, weight: .heavy,
+        text(L("quota.board"), x: box.minX + 42, y: pin.midY + 0.5, size: 13, weight: .heavy,
              ink: finish.title, alignment: .left)
         drawBoardPin(pin, pinned: pinned, hot: hover == .resetPin)
         let top = box.minY + Self.header
         if limits.isEmpty {
-            text("暂无可显示的额度", x: box.midX, y: top + Self.row / 2, size: 12, ink: finish.ink)
+            text(L("quota.empty"), x: box.midX, y: top + Self.row / 2, size: 12, ink: finish.ink)
         }
         for (i, raw) in limits.enumerated() {
             let y = top + (CGFloat(i) + 0.5) * Self.row
@@ -83,7 +84,7 @@ struct ResetCard {
             drawRow(raw.valid(at: now), at: y, now: now, finish: finish)
         }
         if remaining > 0 {
-            text("另有 \(remaining) 项 · 可在「设置 → 额度」中查看", x: box.midX, y: box.maxY - 7 - Self.row / 2,
+            text(L("quota.more", String(remaining)), x: box.midX, y: box.maxY - 7 - Self.row / 2,
                  size: 11, ink: finish.ink)
         }
     }
@@ -92,7 +93,7 @@ struct ResetCard {
         let x = box.minX
         let tone: Ink = limit.platform == .codex ? 0x096858 : 0x9b4616
         let valueInk = limit.platform == .codex ? finish.codex : finish.antigravity
-        let label = limit.platform == .codex ? limit.platform.displayName : limit.group
+        let label = limit.platform == .codex ? limit.platform.localizedName : limit.group
         let labelSize = max(9, 11.5 * min(1, 76 / max(1, widthOf(label, size: 11.5))))
         let badge = CGRect(x + 14, y - 7, 14, 14)
         rounded(badge, 4, tone)
@@ -100,11 +101,12 @@ struct ResetCard {
         text(label, x: x + 33, y: y, width: 77, size: labelSize, ink: finish.ink, alignment: .left)
         text(limit.period, x: x + 133, y: y, width: 25, size: 11, ink: finish.period, alignment: .right)
         drawGauge(limit.used, x: x + 151, y: y, tone: tone, lighting: finish.light)
-        text("已用", x: x + 165, y: y, size: 10.5, weight: .medium, ink: finish.caption, alignment: .left)
+        text(L("quota.used"), x: x + 165, y: y, size: 10.5, weight: .medium, ink: finish.caption, alignment: .left)
         let value = Display.percent(limit.used) + (limit.carried ? "*" : "")
-        text(value, x: x + 231, y: y, width: 44, size: 12, weight: .bold, ink: valueInk, alignment: .right, digits: true)
-        rounded(CGRect(x + 239, y - 7, 1, 14), 0, finish.light.tint(0xd8b37d, 0xcb895e, 0x685771))
-        text(Display.reset(limit.reset, now: now), x: box.maxX - 14, y: y, width: 71, size: 11.5,
+        let extra = (box.width - 330) / 2
+        text(value, x: x + 231 + extra, y: y, width: 44, size: 12, weight: .bold, ink: valueInk, alignment: .right, digits: true)
+        rounded(CGRect(x + 239 + extra, y - 7, 1, 14), 0, finish.light.tint(0xd8b37d, 0xcb895e, 0x685771))
+        text(Display.reset(limit.reset, now: now), x: box.maxX - 14, y: y, width: 71 + extra, size: 11.5,
              ink: limit.reset == nil ? finish.missing : finish.ink, alignment: .right, digits: true)
     }
 
@@ -139,13 +141,14 @@ struct ResetCard {
 }
 
 func drawBoardPin(_ pin: CGRect, pinned: Bool, hot: Bool) {
-    let label = pinned ? (hot ? "取消置顶" : "已置顶") : "置顶"
+    let label = pinned ? (hot ? L("wall.unpin") : L("wall.pinned")) : L("wall.pin")
     let badge = pin.inset(1.5)
     rounded(badge.offsetBy(dx: 0, dy: 1), 6, 0x542815)
     rounded(badge, 6, pinned ? 0x85371d : 0x174144)
     rounded(badge.inset(1), 5, pinned ? (hot ? 0xc85f32 : 0xae4526) : (hot ? 0x287976 : 0x215d5b))
     rounded(CGRect(badge.minX + 5, badge.minY + 1, badge.width - 10, 1), 0.5, foam, 0.3)
-    let offset = pin.midX - (widthOf(label, size: 11) + 15) / 2
+    let size = 11 * min(1, (badge.width - 24) / max(1, widthOf(label, size: 11, weight: .bold)))
+    let offset = pin.midX - (widthOf(label, size: size, weight: .bold) + 15) / 2
     scope { ctx in
         ctx.translateBy(x: offset + 5, y: pin.midY)
         if !pinned { ctx.rotate(by: .pi / 5) }
@@ -154,5 +157,5 @@ func drawBoardPin(_ pin: CGRect, pinned: Bool, hot: Bool) {
         fill(path([CGPoint(x: -2, y: -4), CGPoint(x: 2, y: -4), CGPoint(x: 2, y: -1),
                    CGPoint(x: 4, y: 1.5), CGPoint(x: -4, y: 1.5), CGPoint(x: -2, y: -1)]), 0xffc059)
     }
-    text(label, x: offset + 15, y: pin.midY, size: 11, weight: .bold, alignment: .left)
+    text(label, x: offset + 15, y: pin.midY, size: size, weight: .bold, alignment: .left)
 }

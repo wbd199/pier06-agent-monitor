@@ -7,7 +7,7 @@ enum SettingSwitch: String {
     case showMenuIcon, showSpeedUnit, pictureInPicture, hideAtEdge
 }
 
-/// 菜单快捷操作和设置控件共用已有偏好。只有用户操作才写入，打开页面不迁移配置。
+/// 菜单快捷操作和设置控件共用同一份偏好。
 @MainActor final class StudioSettings: ObservableObject {
     nonisolated static let widths = [480, 624, 768, 960]
     let prefs: PreferenceStore
@@ -15,6 +15,14 @@ enum SettingSwitch: String {
     let loginItem: LoginItem
     var onChange: (() -> Void)?
     var onMenuReadoutChange: (() -> Void)?
+    var onLanguageChange: (() -> Void)?
+    @Published var language: AppLanguage {
+        didSet {
+            guard language != oldValue else { return }
+            prefs.set(language.rawValue, forKey: "language")
+            onLanguageChange?()
+        }
+    }
     @Published var menuReadout: MenuReadout {
         didSet {
             guard menuReadout != oldValue else { return }
@@ -25,11 +33,20 @@ enum SettingSwitch: String {
 
     init(_ prefs: PreferenceStore, daylight: Daylight? = nil, loginService: LoginService? = nil) {
         self.prefs = prefs
+        language = AppLanguage.read(prefs)
         loginItem = LoginItem(service: loginService)
         self.daylight = daylight ?? Daylight(prefs)
         let saved = prefs.string(forKey: "menuReadout")
         menuReadout = MenuReadout.choices(ConnectionPlan.load(prefs)).first { $0.key == saved } ?? .tasks
-        prefs.register(defaults: ["width": 624, "pip.width": 480, "pip.pinned": true,
+        // 合并旧尺寸时优先保留当前模式的选择，之后两个模式只读写 width。
+        if let expanded = prefs.object(forKey: "pip.width") as? Int {
+            if Self.widths.contains(expanded),
+               prefs.bool(forKey: "pictureInPicture") || prefs.object(forKey: "width") == nil {
+                prefs.set(expanded, forKey: "width")
+            }
+            prefs.removeObject(forKey: "pip.width")
+        }
+        prefs.register(defaults: ["width": 624, "pip.pinned": true,
                                   "showTotal": true, "showSources": true, "showAverage": true,
                                   "showToday": true, "showMenuIcon": true, "showSpeedUnit": true])
     }
@@ -42,7 +59,7 @@ enum SettingSwitch: String {
 
     var pictureInPicture: Bool { prefs.bool(forKey: "pictureInPicture") }
     func windowKey(_ name: String) -> String { pictureInPicture ? "pip." + name : name }
-    var sizeTitle: String { pictureInPicture ? "展开大小" : "工作室大小" }
+    var sizeTitle: String { pictureInPicture ? L("window.large") : L("window.size") }
 
     func flag(_ key: SettingSwitch) -> Binding<Bool> {
         let name = key == .pinned || key == .locked ? windowKey(key.rawValue) : key.rawValue
@@ -51,8 +68,8 @@ enum SettingSwitch: String {
     }
 
     var width: Int {
-        get { prefs.integer(forKey: windowKey("width")) }
-        set { if Self.widths.contains(newValue) { commit(windowKey("width"), newValue) } }
+        get { prefs.integer(forKey: "width") }
+        set { if Self.widths.contains(newValue) { commit("width", newValue) } }
     }
 
     var employeeMode: EmployeeMode {

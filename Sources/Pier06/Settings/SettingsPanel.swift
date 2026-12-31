@@ -6,12 +6,12 @@ enum SettingsPage: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .studio: return "工作室"
-        case .readouts: return "读数"
-        case .quotas: return "额度"
-        case .clients: return "客户端"
-        case .models: return "模型与角色"
-        case .updates: return "软件更新"
+        case .studio: return L("page.studio")
+        case .readouts: return L("page.readouts")
+        case .quotas: return L("page.quotas")
+        case .clients: return L("page.clients")
+        case .models: return L("page.models")
+        case .updates: return L("page.updates")
         }
     }
 
@@ -28,7 +28,7 @@ enum SettingsPage: String, CaseIterable {
 
     var height: CGFloat {
         switch self {
-        case .studio: return 726
+        case .studio: return 792
         case .readouts: return 694
         case .quotas: return 502
         case .clients, .models: return 594
@@ -97,6 +97,21 @@ final class SettingsPanel: NSPanel {
         if let index = SettingsPage.allCases.firstIndex(of: page) {
             pages.selectedTabViewItemIndex = index
         }
+    }
+
+    func refreshLanguage() {
+        for (index, item) in pages.tabViewItems.enumerated() {
+            let section = SettingsPage.allCases[index]
+            let title = section.title
+            item.label = title
+            item.viewController?.title = title
+            item.image = NSImage(systemSymbolName: section.symbol, accessibilityDescription: title)
+        }
+        for (item, section) in zip(toolbar?.items ?? [], SettingsPage.allCases) {
+            item.label = section.title
+            item.paletteLabel = section.title
+        }
+        title = StudioBrand.name + " · " + page.title
     }
 
     func fit(on screen: NSScreen, center: Bool = false) {

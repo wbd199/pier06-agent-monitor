@@ -73,13 +73,16 @@ final class Directory: ObservableObject {
     func label(_ a: Agent) -> String {
         groups[a.id]?.label(concealed: concealed, mode: mode) ?? Display.shortProject(a, concealed: concealed)
     }
-    func title(_ a: Agent) -> String { concealed ? "会话 #" + a.shortID : a.title }
-    func action(_ a: Agent) -> String { actions[a.id] ?? a.displayAction }
+    func title(_ a: Agent) -> String {
+        if concealed { return L("roster.session") + " #" + a.shortID }
+        return a.formattedTitle(session: L("roster.session"), collaboration: L("place.support"))
+    }
+    func action(_ a: Agent) -> String { actions[a.id] ?? a.localizedAction }
     var rows: [Agent] {
         let pool = showingGroups ? employees : (group?.sessions ?? snapshot.agents)
         func matches(_ a: Agent) -> Bool {
             [
-                label(a), title(a), action(a), a.shortID, a.source.rawValue, a.phase.rawValue, a.model,
+                label(a), title(a), action(a), a.shortID, a.source.localizedName, a.phase.localizedTitle, a.model,
                 concealed ? "" : a.name,
             ].contains {
                 $0.localizedCaseInsensitiveContains(query)
@@ -144,24 +147,24 @@ struct Roster: View {
                 if let group = model.group {
                     Button { model.select() } label: {
                         Image(systemName: "chevron.left").frame(width: 22, height: 25)
-                    }.buttonStyle(LinkStyle(ink: paper.title)).help("返回全部员工")
+                    }.buttonStyle(LinkStyle(ink: paper.title)).help(L("roster.back"))
                     Text(model.label(group.employee)).font(.system(size: 15, weight: .bold)).lineLimit(1).foregroundStyle(c(paper.title))
-                    Text("\(group.sessions.count) 个会话").font(.system(size: 11)).foregroundStyle(c(paper.title))
+                    Text(L("count.sessions", String(group.sessions.count))).font(.system(size: 11)).foregroundStyle(c(paper.title))
                     Text(rateLabel(group.rate(in: model.snapshot, mode: model.mode)))
                         .font(.system(size: 12, weight: .bold)).foregroundStyle(c(paper.anchor))
                 } else {
-                    Text(model.showingToday ? "今日用量" : "工作室成员")
+                    Text(model.showingToday ? L("usage.today") : L("roster.title"))
                         .font(.system(size: 15, weight: .heavy)).foregroundStyle(c(model.showingToday ? foam : paper.title))
                     if model.showingToday {
-                        Text("本地时间 00:00 至今").font(.system(size: 11)).foregroundStyle(c(mist))
+                        Text(L("usage.since")).font(.system(size: 11)).foregroundStyle(c(mist))
                     }
                     if !model.showingToday {
-                        Text("\(model.present.count) 在场").font(.system(size: 11, weight: .semibold)).foregroundStyle(c(paper.title))
+                        Text(L("count.present", String(model.present.count))).font(.system(size: 11, weight: .semibold)).foregroundStyle(c(paper.title))
                         if model.mode != .session { Text(model.mode.title).foregroundStyle(c(paper.anchor)) }
                     }
                 }
                 if model.concealed {
-                    Image(systemName: "eye.slash").foregroundStyle(c(model.showingToday ? amber : paper.title)).help("已隐藏项目、姓名和会话标题")
+                    Image(systemName: "eye.slash").foregroundStyle(c(model.showingToday ? amber : paper.title)).help(L("roster.private"))
                 }
                 Spacer()
                 if !model.showingToday {
@@ -170,14 +173,15 @@ struct Roster: View {
                         if !model.searching { model.query = "" }
                     } label: {
                         Image(systemName: "magnifyingglass").frame(width: 25, height: 25)
-                    }.buttonStyle(LinkStyle(active: model.searching, ink: paper.title)).help("查找成员")
+                    }.buttonStyle(LinkStyle(active: model.searching, ink: paper.title)).help(L("roster.find"))
                 }
                 Button {
                     model.close?()
                 } label: {
-                    Text("完成").frame(width: 50, height: 23)
+                    Text(L("roster.done")).frame(width: 50, height: 23)
                 }.buttonStyle(PanelKey(copper: true)).keyboardShortcut(.cancelAction)
             }
+            .lineLimit(1).minimumScaleFactor(0.75)
             .padding(.leading, model.group == nil ? 26 : 5)
             .padding(.trailing, 6).frame(height: 25)
             if model.showingToday { today } else { directory }
@@ -190,6 +194,7 @@ struct Roster: View {
         .padding(.horizontal, model.showingToday ? 20 : 15)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(DetailBackdrop(light: model.lighting, today: model.showingToday, group: model.group != nil))
+        .environment(\.locale, Localization.current.locale)
         .environment(\.colorScheme, model.showingToday || model.lighting.night > 0.55 ? .dark : .light)
     }
 
@@ -211,9 +216,9 @@ struct Roster: View {
                             if model.mode != .session { model.layout?() }
                         } label: {
                             HStack(spacing: 5) {
-                                Text(kind == .all && model.mode != .session && model.group == nil ? "员工" : kind.rawValue)
+                                Text(kind == .all && model.mode != .session && model.group == nil ? L("roster.staff") : kind.localizedTitle)
                                 Text(String(n)).fontWeight(.bold)
-                            }.frame(maxWidth: .infinity, minHeight: 28)
+                            }.lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity, minHeight: 28)
                         }.buttonStyle(LinkStyle(active: model.filter == kind, ink: paper.ink))
                     }
                 }
@@ -221,7 +226,7 @@ struct Roster: View {
             if model.searching {
                 HStack(spacing: 4) {
                     Image(systemName: "magnifyingglass").foregroundStyle(c(paper.caption))
-                    TextField(model.concealed ? "搜索来源、编号、动作或模型" : "搜索项目、会话、动作或模型", text: $model.query)
+                    TextField(model.concealed ? L("roster.searchPrivate") : L("roster.search"), text: $model.query)
                         .textFieldStyle(.plain)
                     if !model.query.isEmpty {
                         Button {
@@ -249,7 +254,7 @@ struct Roster: View {
                                     HStack(spacing: 6) {
                                         Image(systemName: model.includeOffDuty ? "chevron.down" : "chevron.right")
                                             .font(.system(size: 10, weight: .bold))
-                                        Text("已下班")
+                                        Text(L("roster.off"))
                                         Text("\(off.count)")
                                         Spacer()
                                     }.padding(.horizontal, 6).frame(height: 32)
@@ -274,17 +279,17 @@ struct Roster: View {
         }
     }
     private var emptyReason: String {
-        if !model.query.isEmpty { return "没有匹配的成员" }
+        if !model.query.isEmpty { return L("roster.noResults") }
         if model.filter == .all {
-            if model.snapshot.metrics.platforms.isEmpty { return "请在「设置 → 客户端」开启要查看的客户端" }
+            if model.snapshot.metrics.platforms.isEmpty { return L("roster.enable") }
             return model.snapshot.feeds.values.contains(where: \.readable)
-                ? "暂时没有成员" : "尚未读取到会话，可在「设置 → 客户端」查看读取状态"
+                ? L("roster.empty") : L("roster.noSessions")
         }
         switch model.filter {
-        case .waiting: return "目前没有需要确认的任务"
-        case .failure: return "目前没有异常"
-        case .collaboration: return "目前没有协作任务"
-        default: return "目前没有正在工作的主任务"
+        case .waiting: return L("roster.noWaiting")
+        case .failure: return L("roster.noFailures")
+        case .collaboration: return L("roster.noCollaboration")
+        default: return L("roster.noMain")
         }
     }
     @ViewBuilder private func row(_ a: Agent, offDuty: Bool) -> some View {
@@ -294,18 +299,18 @@ struct Roster: View {
                     SourceBadge(platform: a.source.platform, onPaper: true)
                     Text(model.label(a)).fontWeight(.semibold).lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text("\(group.sessions.count) 会话").foregroundStyle(c(paper.caption))
-                    if group.waiting > 0 { Text("\(group.waiting) 待确认").foregroundStyle(c(paper.antigravity)) }
-                    if group.failures > 0 { Text("\(group.failures) 异常").foregroundStyle(c(paper.alert)) }
+                    Text(L("count.sessions", String(group.sessions.count))).foregroundStyle(c(paper.caption))
+                    if group.waiting > 0 { Text(L("count.waiting", String(group.waiting))).foregroundStyle(c(paper.antigravity)) }
+                    if group.failures > 0 { Text(L("count.errors", String(group.failures))).foregroundStyle(c(paper.alert)) }
                     if group.running > 0 {
-                        Text("\(group.running) 工作中").foregroundStyle(c(paper.codex))
+                        Text(L("count.running", String(group.running))).foregroundStyle(c(paper.codex))
                     } else if group.alert == nil {
-                        Text(offDuty ? "已下班" : a.phase.rawValue).foregroundStyle(c(paper.caption))
+                        Text(offDuty ? L("roster.off") : a.phase.localizedTitle).foregroundStyle(c(paper.caption))
                     }
                     Text(rateLabel(group.rate(in: model.snapshot, mode: model.mode)))
                         .frame(minWidth: 58, alignment: .trailing)
                     Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
-                }.padding(.horizontal, 7).frame(minHeight: 38)
+                }.lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 7).frame(minHeight: 38)
             }.buttonStyle(LinkStyle(ink: paper.caption))
             c(paper.rule).frame(height: 0.65)
         } else {
@@ -316,7 +321,7 @@ struct Roster: View {
         let expanded = model.selected == a.id
         let state =
             offDuty && a.phase != .failed
-            ? "下班" : (a.phase == .busy ? (a.isChild ? "协作" : "主任务") : a.phase.rawValue)
+            ? L("place.exit") : (a.phase == .busy ? (a.isChild ? L("place.support") : L("filter.main")) : a.phase.localizedTitle)
         let tone: Ink = switch a.phase {
         case .busy: a.isChild ? paper.collaboration : paper.codex
         case .done: paper.codex
@@ -338,13 +343,16 @@ struct Roster: View {
                         .lineLimit(expanded ? nil : 2).multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true).frame(
                             maxWidth: .infinity, alignment: .leading)
-                    Text(offDuty && a.phase != .failed ? "已离开" : model.action(a)).font(.system(size: 11.5))
-                        .lineLimit(1).frame(width: 86, alignment: .leading)
+                    Text(offDuty && a.phase != .failed ? L("roster.left") : model.action(a)).font(.system(size: 11.5))
+                        .lineLimit(1).minimumScaleFactor(0.78)
+                        .frame(width: Localization.current.needsMoreSpace ? 136 : 86, alignment: .leading)
+                        .help(offDuty && a.phase != .failed ? L("roster.left") : model.action(a))
                     HStack(spacing: 5) {
                         Circle().fill(c(tone)).frame(width: 7, height: 7)
                             .overlay(Circle().fill(c(foam).opacity(0.65)).frame(width: 2, height: 2).offset(x: -1, y: -1))
                         Text(state).foregroundStyle(c(tone)).fontWeight(.semibold)
-                    }.frame(width: 50, alignment: .leading)
+                    }.lineLimit(1).minimumScaleFactor(0.72)
+                        .frame(width: Localization.current.needsMoreSpace ? 92 : 50, alignment: .leading)
                     Image(systemName: expanded ? "chevron.down" : "chevron.right").font(
                         .system(size: 10, weight: .bold)
                     ).frame(width: 10)
@@ -361,26 +369,26 @@ struct Roster: View {
         let own = data.members[a.id] ?? (model.snapshot.shownRate(a.source.platform) == nil ? nil : Rate())
         let identity =
             model.concealed
-            ? [a.source.rawValue, "#" + a.shortID] : [a.source.rawValue, a.project, a.name, "#" + a.shortID]
-        let extra = model.queue.contains(a.id) ? "等座中" : (a.isChild ? "临时协作" : (offDuty ? "已下班" : ""))
+            ? [a.source.localizedName, "#" + a.shortID] : [a.source.localizedName, a.project, a.name, "#" + a.shortID]
+        let extra = model.queue.contains(a.id) ? L("roster.queue") : (a.isChild ? L("roster.temp") : (offDuty ? L("roster.off") : ""))
         return VStack(alignment: .leading, spacing: 7) {
             c(paper.rule).frame(height: 0.65)
             Text((identity + [extra]).filter { !$0.isEmpty }.joined(separator: "  ·  "))
                 .foregroundStyle(c(paper.caption)).font(.system(size: 11)).lineLimit(3)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
-                    fact("模型", a.model.isEmpty ? "--" : a.model)
+                    fact(L("roster.model"), a.model.isEmpty ? "--" : a.model)
                     Spacer(minLength: 1)
-                    fact("工作", Display.duration(time.working))
-                    if let wait = time.waiting { fact("等待", Display.duration(wait)) }
-                    fact("速度", rateLabel(own), accent: paper.codex)
+                    fact(L("roster.work"), Display.duration(time.working))
+                    if let wait = time.waiting { fact(L("roster.wait"), Display.duration(wait)) }
+                    fact(L("roster.speed"), rateLabel(own), accent: paper.codex)
                 }.fixedSize(horizontal: true, vertical: false)
                 VStack(alignment: .leading, spacing: 6) {
-                    fact("模型", a.model.isEmpty ? "--" : a.model)
+                    fact(L("roster.model"), a.model.isEmpty ? "--" : a.model)
                     HStack(spacing: 12) {
-                        fact("工作", Display.duration(time.working))
-                        if let wait = time.waiting { fact("等待", Display.duration(wait)) }
-                        fact("速度", rateLabel(own), accent: paper.codex)
+                        fact(L("roster.work"), Display.duration(time.working))
+                        if let wait = time.waiting { fact(L("roster.wait"), Display.duration(wait)) }
+                        fact(L("roster.speed"), rateLabel(own), accent: paper.codex)
                     }
                 }
             }
@@ -401,10 +409,10 @@ struct Roster: View {
         return ScrollView {
             VStack(spacing: 0) {
                 DailyUsageTable(snapshot: model.snapshot)
-                if !metrics.pending.isEmpty { note("正在汇总今日用量…", color: amber) }
+                if !metrics.pending.isEmpty { note(L("usage.pending"), color: amber) }
                 if !metrics.incomplete.isEmpty {
-                    let names = metrics.incomplete.map(\.displayName).sorted().joined(separator: "、")
-                    note(names + " 部分用量记录不可读，合计仅含已读取的记录。", color: amber)
+                    let names = metrics.incomplete.map(\.localizedName).sorted().formatted(.list(type: .and).locale(Localization.current.locale))
+                    note(L("usage.incomplete", names), color: amber)
                 }
             }
         }

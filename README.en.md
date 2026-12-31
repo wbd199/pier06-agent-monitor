@@ -64,11 +64,11 @@ PIER06_APP="/Applications/Pier 06.app" ./Scripts/package.sh &&
 
 ## Quick start
 
-The app uses Chinese labels. Here are the controls you'll need first.
+**Language.** Version 1.1.1 uses Simplified Chinese. Builds from the current source follow macOS by default. Choose **Settings → Studio → Language** (设置 → 工作室 → 语言) to switch instantly between English, Simplified or Traditional Chinese, Japanese, Korean, French, German, Spanish, Italian, Brazilian Portuguese and Russian.
 
 1. **Choose clients.** Click the anchor or readout in the menu bar and open **设置 → 客户端** (Settings → Clients). Codex and Antigravity are enabled by default. Filter models under **模型与角色** (Models & Characters).
 2. **Start a task** in an enabled client on your Mac. A green light means the agent is working, a yellow question mark means it needs approval, and a red exclamation mark means the task failed. Click a character or desk plaque for details.
-3. **Choose a view.** Right-click the studio and open **员工分组** (Group by) to switch between session, project, and client. Click the anchor on the front of the pier to see the full roster.
+3. **Choose a view.** Right-click the studio and open **员工分组** (Group Members) to switch between session, project, and client. Click the anchor on the front of the pier to see the full roster.
 
 To launch Pier 06 when you sign in to your Mac, enable **登录时自动启动** under **设置 → 工作室 → 启动与窗口** (Settings → Studio → Startup & Window). It is off by default.
 
@@ -86,7 +86,7 @@ Pier 06 supports 14 sources. Claude Code and Claude Desktop share one entry. Ava
 ## Data and privacy
 
 - **Read-only monitoring.** Pier 06 parses session records on your Mac. Records can contain messages and tool data. Pier 06 keeps no separate copies of raw logs or session titles. It cannot reply, approve actions, or interrupt tasks.
-- **Network and location.** Update checks fetch a signed feed from GitHub without sending sessions, project names, or usage data. The Antigravity CLI may contact its service through your signed-in account to retrieve quotas. Only **跟随所在地** (Follow My Location) requests approximate location access.
+- **Network and location.** Update checks fetch a signed feed from GitHub without sending sessions, project names, or usage data. The Antigravity CLI may contact its service through your signed-in account to retrieve quotas. Only **跟随所在地** (Current Location) requests approximate location access.
 - **Screen sharing.** Under **设置 → 工作室** (Settings → Studio), enable **隐藏项目名、成员名和会话标题** to hide project names, member names, and session titles. This also hides local session paths in Settings.
 
 ## Documentation

@@ -4,6 +4,7 @@ import Foundation
 /// https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/
 struct SunCity: Equatable {
     let name: String
+    var localizedName: String { L("city." + name) }
     let point: SunPoint
     let zoneID: String
     var zone: TimeZone { TimeZone(identifier: zoneID) ?? .current }
@@ -20,6 +21,7 @@ struct SunCity: Equatable {
 
     struct Region {
         let name: String
+        var localizedName: String { L("region." + name) }
         let cities: [SunCity]
     }
 

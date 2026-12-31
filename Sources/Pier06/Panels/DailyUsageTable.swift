@@ -27,7 +27,7 @@ struct DailyUsageTable: View {
         return VStack(spacing: 0) {
             if page.count > 1 {
                 HStack(spacing: 6) {
-                    Text("全部合计包含所有已选来源")
+                    Text(L("usage.allHint"))
                     Spacer()
                     arrow(-1, page)
                     Text("\(page.index + 1) / \(page.count)")
@@ -35,32 +35,33 @@ struct DailyUsageTable: View {
                 }.font(.system(size: 11)).foregroundStyle(c(mist)).frame(height: 30)
             }
             HStack(spacing: 5) {
-                Text("Token").frame(width: 84, alignment: .leading)
+                Text("Token").frame(width: 104, alignment: .leading)
                 ForEach(page.sources, id: \.self) { source in
                     HStack(spacing: 5) {
                         SourceBadge(platform: source)
-                        Text(source.displayName).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(source.localizedName).lineLimit(1).minimumScaleFactor(0.7)
                     }.frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                Text(page.count > 1 ? "全部合计" : "合计").foregroundStyle(c(jade))
+                Text(page.count > 1 ? L("usage.all") : L("wall.total")).foregroundStyle(c(jade))
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
+            .lineLimit(1).minimumScaleFactor(0.75)
             .font(.system(size: 12, weight: .semibold))
             .padding(.horizontal, 8).frame(height: 30)
             c(jade).opacity(0.25).frame(height: 1)
-            row("输入", \.input, columns)
-            row("缓存读取", \.cacheRead, columns, detail: true)
-            row("缓存写入", \.cacheWrite, columns, detail: true)
+            row(L("usage.input"), \.input, columns)
+            row(L("usage.read"), \.cacheRead, columns, detail: true)
+            row(L("usage.write"), \.cacheWrite, columns, detail: true)
             c(jade).opacity(0.25).frame(height: 1).padding(.top, 5)
-            row("输出", \.output, columns, color: amber)
-            row("推理", \.reasoning, columns, detail: true)
-            row("总用量", \.total, columns, color: jade)
+            row(L("usage.output"), \.output, columns, color: amber)
+            row(L("usage.reason"), \.reasoning, columns, detail: true)
+            row(L("usage.total"), \.total, columns, color: jade)
                 .background(c(jade).opacity(0.09), in: RoundedRectangle(cornerRadius: 6))
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(c(jade).opacity(0.33), lineWidth: 0.8))
                 .padding(.top, 7)
             VStack(alignment: .leading, spacing: 4) {
-                Text("总用量 = 输入 + 输出。输入已含缓存，输出已含推理。")
-                Text("-- 表示未提供数据，* 表示仅汇总了部分记录。")
+                Text(L("usage.formula"))
+                Text(L("usage.key"))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .font(.system(size: 11)).foregroundStyle(c(mist))
@@ -79,7 +80,7 @@ struct DailyUsageTable: View {
         }
         .buttonStyle(LinkStyle())
         .disabled(!enabled).opacity(enabled ? 1 : 0.35)
-        .help(offset > 0 ? "下一组来源" : "上一组来源")
+        .help(offset > 0 ? L("usage.next") : L("usage.previous"))
     }
 
     private func row(_ title: String, _ field: KeyPath<DailyUsage, TokenSum>, _ columns: [DailyUsage?],
@@ -87,8 +88,8 @@ struct DailyUsageTable: View {
         HStack(spacing: 5) {
             HStack(spacing: 5) {
                 if detail { Image(systemName: "arrow.turn.down.right").font(.system(size: 9)) }
-                Text(title)
-            }.frame(width: 84, alignment: .leading)
+                Text(title).lineLimit(1).minimumScaleFactor(0.72)
+            }.frame(width: 104, alignment: .leading)
             ForEach(columns.indices, id: \.self) { i in
                 let amount = columns[i]?[keyPath: field]
                 let value = Display.number(amount?.value)
@@ -97,7 +98,7 @@ struct DailyUsageTable: View {
                     .lineLimit(1).minimumScaleFactor(0.65)
                     .foregroundStyle(c(amount?.value == nil || detail ? mist : color))
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
-                    .help(partial ? "仅统计了提供此项的记录" : (amount?.value == nil ? "暂无此项数据" : value + " tok"))
+                    .help(partial ? L("usage.partial") : (amount?.value == nil ? L("usage.empty") : value + " tok"))
             }
         }
         .font(.system(size: detail ? 11.5 : 13, weight: detail ? .medium : .bold))

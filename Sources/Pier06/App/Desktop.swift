@@ -60,6 +60,8 @@ private final class DetailPanel: StudioPanel {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if !verify { Localization.select(settings.language) }
+        settings.onLanguageChange = { [weak self] in self?.refreshLanguage() }
         let art: Artwork
         do { art = try Artwork() } catch {
             FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
@@ -172,6 +174,20 @@ private final class DetailPanel: StudioPanel {
             if !view.displayActive { timer.fireDate = .distantFuture }
             RunLoop.main.add(timer, forMode: .common)
         }
+    }
+
+    private func refreshLanguage() {
+        Localization.select(settings.language)
+        settings.daylight.refresh()
+        settingsPanel?.refreshLanguage()
+        StudioBrand.menuIcon.accessibilityDescription = StudioBrand.title
+        status.button?.setAccessibilityLabel(StudioBrand.title)
+        updateStatus(scene.snapshot)
+        view.refreshAccessibility()
+        scene.arrangeBoards()
+        view.repaint()
+        directory.update(scene)
+        if roster?.isVisible == true { resizeRoster() }
     }
 
     private func registerObservers() {
@@ -300,7 +316,7 @@ private final class DetailPanel: StudioPanel {
         let e = snapshot.count(.failure)
         let reminder = updates.availableVersion == nil ? "" : " ↑"
         let reading: String
-        var value = "\(n) 工作中 · \(w) 待确认 · \(e) 异常"
+        var value = Display.summary(snapshot)
         switch settings.menuReadout {
         case .tasks:
             reading = n > 0 || !showIcon ? " \(n)" : ""
@@ -309,12 +325,12 @@ private final class DetailPanel: StudioPanel {
             let speed = number + " tok/s"
             let showUnit = prefs.bool(forKey: SettingSwitch.showSpeedUnit.rawValue)
             reading = " " + (platform.map { $0.badge + " " } ?? "") + (showUnit ? speed : number)
-            value = (platform?.displayName ?? "全部客户端") + " " + speed + " · " + value
+            value = (platform?.localizedName ?? L("reading.all")) + " " + speed + " · " + value
         }
         let label = reminder + reading + (w > 0 ? " ?\(w)" : "") + (e > 0 ? " !\(e)" : "")
         let title = showIcon ? label : label.trimmingCharacters(in: .whitespaces)
         if status.button?.title != title { status.button?.title = title }
-        if let version = updates.availableVersion { value += " · 可更新至 \(version)" }
+        if let version = updates.availableVersion { value += " · " + L("menu.update", version) }
         let toolTip = StudioBrand.title + "　" + value
         if status.button?.toolTip != toolTip {
             status.button?.toolTip = toolTip
@@ -603,7 +619,8 @@ private final class DetailPanel: StudioPanel {
                 (directory.includeOffDuty ? directory.count(.all) : scene.seating.cast.count)
             height = min(585, max(343, 198 + CGFloat(count) * 36))
         }
-        let w = min(screen.visibleFrame.width, directory.showingToday ? 504 : 478)
+        let standard: CGFloat = directory.showingToday ? 504 : 478
+        let w = min(screen.visibleFrame.width, Localization.current.needsMoreSpace ? 572 : standard)
         let h = min(screen.visibleFrame.height - 24, height)
         panel.setContentSize(CGSize(width: w, height: h))
         view.syncBoards()
@@ -623,7 +640,7 @@ private final class DetailPanel: StudioPanel {
         menu.removeAllItems()
         let s = scene.snapshot
         let error = s.count(.failure)
-        let text = "\(StudioBrand.title)     \(s.running) 工作中 · \(s.waiting) 待确认" + (error > 0 ? " · \(error) 异常" : "")
+        let text = StudioBrand.title + "     " + Display.summary(s, includeZeroErrors: false)
         menu.addItem(NSMenuItem(title: text, action: nil, keyEquivalent: ""))
         func item(_ title: String, _ command: Any, _ key: String = "", on: Bool? = nil, in parent: NSMenu? = nil) {
             let choice = NSMenuItem(title: title, action: #selector(handle(_:)), keyEquivalent: key)
@@ -637,46 +654,46 @@ private final class DetailPanel: StudioPanel {
             menu.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = options
             return options
         }
-        item("查看所有成员…", "list", "l")
-        if s.waiting > 0 { item("查看待确认的成员…", "waiting") }
-        if error > 0 { item("查看异常成员…", "failure") }
-        item("今日用量…", "data", "d")
+        item(L("menu.all"), "list", "l")
+        if s.waiting > 0 { item(L("menu.waiting"), "waiting") }
+        if error > 0 { item(L("menu.failed"), "failure") }
+        item(L("menu.usage"), "data", "d")
         menu.addItem(.separator())
         if island.isVisible && island.level == .normal {
-            item("将工作室移到前面", "front")
+            item(L("menu.front"), "front")
         }
-        item(island.isVisible ? "隐藏工作室" : "显示工作室", "visible")
-        item("移到当前屏幕右下角", "move")
-        item("画中画", "pictureInPicture", on: settings.pictureInPicture)
-        item("贴边收纳", "hideAtEdge", on: settings.flag(.hideAtEdge).wrappedValue)
-        item("始终置顶", "pinned", on: settings.flag(.pinned).wrappedValue)
-        item("点击穿透并锁定位置", "locked", on: settings.flag(.locked).wrappedValue)
+        item(island.isVisible ? L("menu.hide") : L("menu.show"), "visible")
+        item(L("menu.move"), "move")
+        item(L("window.pip"), "pictureInPicture", on: settings.pictureInPicture)
+        item(L("window.dock"), "hideAtEdge", on: settings.flag(.hideAtEdge).wrappedValue)
+        item(L("window.pin"), "pinned", on: settings.flag(.pinned).wrappedValue)
+        item(L("window.lock"), "locked", on: settings.flag(.locked).wrappedValue)
         menu.addItem(.separator())
         let sizes = submenu(settings.sizeTitle)
         for width in StudioSettings.widths {
             item("\(width) pt", width, on: settings.width == width, in: sizes)
         }
-        let boards = submenu("浮窗置顶")
-        item("数据大屏", "monitorPin", on: scene.options.monitorPinned, in: boards)
-        item("挂钟额度", "resetPin", on: scene.options.resetPinned, in: boards)
-        let employees = submenu("员工分组")
+        let boards = submenu(L("menu.pin"))
+        item(L("reading.wall"), "monitorPin", on: scene.options.monitorPinned, in: boards)
+        item(L("menu.clock"), "resetPin", on: scene.options.resetPinned, in: boards)
+        let employees = submenu(L("group.title"))
         for mode in EmployeeMode.allCases {
             item(mode.title, mode, on: settings.employeeMode == mode, in: employees)
         }
-        let readouts = submenu("菜单栏显示")
+        let readouts = submenu(L("reading.menu"))
         for reading in MenuReadout.choices(selection.plan) {
             item(reading.title, reading, on: settings.menuReadout == reading, in: readouts)
         }
         readouts.addItem(.separator())
-        item("显示锚图标", "menuIcon", on: settings.flag(.showMenuIcon).wrappedValue, in: readouts)
+        item(L("reading.icon"), "menuIcon", on: settings.flag(.showMenuIcon).wrappedValue, in: readouts)
         if case .speed = settings.menuReadout {
-            item("显示速度单位 tok/s", "speedUnit", on: settings.flag(.showSpeedUnit).wrappedValue, in: readouts)
+            item(L("reading.units"), "speedUnit", on: settings.flag(.showSpeedUnit).wrappedValue, in: readouts)
         }
-        item("设置…", "settings", ",")
+        item(L("menu.settings"), "settings", ",")
         item(updates.menuTitle, "update")
         if !updates.canCheck { menu.items.last?.action = nil }
         menu.addItem(.separator())
-        item("退出 " + StudioBrand.name, "quit", "q")
+        item(L("menu.quit"), "quit", "q")
     }
 
     @objc func handle(_ item: NSMenuItem) {

@@ -59,7 +59,7 @@ final class Studio {
         arrangeBoards()
     }
 
-    private func arrangeBoards() {
+    func arrangeBoards() {
         guard !layout.miniature else { return }
         let space = boardSpace
         resetCard = ResetCard(layout: layout, limits: visibleLimits, available: space)
@@ -460,12 +460,14 @@ final class Studio {
         if let group = groups[a.id] {
             let name = group.label(concealed: options.concealed, mode: options.employeeMode)
             let speed = Display.speed(group.rate(in: snapshot, mode: options.employeeMode))
-            var parts = [name, "\(group.sessions.count) 会话", "\(group.running) 工作中"]
-            if group.waiting > 0 { parts.append("\(group.waiting) 待确认") }
-            if group.failures > 0 { parts.append("\(group.failures) 异常") }
+            var parts = [name, L("count.sessions", String(group.sessions.count)), L("count.running", String(group.running))]
+            if group.waiting > 0 { parts.append(L("count.waiting", String(group.waiting))) }
+            if group.failures > 0 { parts.append(L("count.errors", String(group.failures))) }
             content = (parts + [speed + " tok/s"]).joined(separator: " · ")
         } else {
-            let identity = options.concealed ? a.privateLabel : "\(a.source.brand) · \(a.label) · \(a.shortID)"
+            var parts = [a.source.platform.localizedName]
+            if !options.concealed, !a.project.isEmpty { parts.append(a.project) }
+            let identity = (parts + [a.shortID]).joined(separator: " · ")
             content = identity + "   " + actor.subtitle
         }
         let w = min(widthOf(content, size: 12) + 22, layout.room.width * 0.78)

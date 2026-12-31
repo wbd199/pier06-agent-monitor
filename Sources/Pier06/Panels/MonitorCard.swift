@@ -7,9 +7,10 @@ extension Display {
         guard let output, output >= 0, elapsed.isFinite, elapsed > 0 else { return "--" }
         if output == 0 { return "0" }
         let value = Double(output) / max(1, elapsed)
-        if value < 0.01 { return "<0.01" }
+        let locale = Localization.current.locale
+        if value < 0.01 { return "<" + String(format: "%.2f", locale: locale, 0.01) }
         if value >= 1000 { return speed(Rate(value)) }
-        return String(format: value >= 10 ? "%.1f" : "%.2f", value)
+        return String(format: value >= 10 ? "%.1f" : "%.2f", locale: locale, value)
     }
 }
 
@@ -20,9 +21,9 @@ struct MonitorCard {
 
         var title: String {
             switch self {
-            case .live: return "实时"
-            case .average: return "今日平均"
-            case .output: return "今日输出"
+            case .live: return L("wall.live")
+            case .average: return L("wall.average")
+            case .output: return L("wall.output")
             }
         }
     }
@@ -54,7 +55,7 @@ struct MonitorCard {
             case .output: return options.showToday
             }
         }
-        let width: CGFloat = [246, 256, 314, 390][fields.count]
+        let width: CGFloat = [286, 256, 314, 390][fields.count]
         let upper = other?.minY ?? wall.minY
         let lower = other?.maxY ?? wall.maxY
         let top = available.map { upper - $0.minY } ?? .infinity
@@ -75,7 +76,7 @@ struct MonitorCard {
         let y = above ? floor(upper - height - 7) : ceil(lower + 7)
         box = CGRect(x, y, width, height)
         frame = CGRect(x - 4, y - (above ? 3 : 8), width + 8, height + 11).integral
-        pin = CGRect(x + 19, y + 14, 74, 24)
+        pin = CGRect(x + 19, y + 14, Localization.current.needsMoreSpace ? 88 : 74, 24)
         previous = CGRect(box.maxX - 110, box.maxY - 36, 28, 23)
         next = CGRect(box.maxX - 44, box.maxY - 36, 28, 23)
         let span = (width - 15 - 114) / CGFloat(max(1, fields.count))
@@ -125,16 +126,18 @@ struct MonitorCard {
         drawBoardPin(pin, pinned: pinned, hot: hover == .monitorPin)
         let totalY = y + 51
         WallDisplay.bolt(x: x + 23, y: totalY, width: 11, ink: amber)
-        let title = columns.isEmpty ? "客户端" : "合计"
+        let title = columns.isEmpty ? L("page.clients") : L("wall.total")
         text(title, x: x + 40, y: totalY, size: 13, weight: .bold, alignment: .left)
         if columns.isEmpty {
-            text("读取状态", x: box.maxX - 25, y: totalY, size: 12, ink: muted, alignment: .right)
+            text(L("wall.state"), x: box.maxX - 25, y: totalY, size: 12, ink: muted, alignment: .right)
         }
         for (kind, column) in columns {
             let output = kind == .output
             if output && hover == .today { rounded(column, 6, amber, 0.1) }
             let unit = output ? " tok ›" : " tok/s"
-            text(kind.title + unit, x: column.midX, y: pin.midY, width: column.width, size: 11,
+            let label = kind.title + unit
+            let size = 11 * min(1, (column.width - 4) / max(1, widthOf(label, size: 11)))
+            text(label, x: column.midX, y: pin.midY, width: column.width, size: size,
                  ink: output ? amber : muted)
         }
         drawValues(nil, at: totalY)
@@ -142,12 +145,12 @@ struct MonitorCard {
         rounded(rule, 0, 0x091e27)
         rounded(rule.offsetBy(dx: 0, dy: 1), 0, mint, 0.23)
         if clients.isEmpty {
-            text("暂无已接入的客户端", x: box.midX, y: y + Self.header + Self.row / 2, size: 12, ink: muted)
+            text(L("wall.empty"), x: box.midX, y: y + Self.header + Self.row / 2, size: 12, ink: muted)
         }
         for (i, platform) in clients.enumerated() {
             let mid = y + Self.header + (CGFloat(i) + 0.5) * Self.row
             let state = snapshot.feeds.status(for: platform) ?? .missing
-            let name = platform.displayName
+            let name = platform.localizedName
             let width = (columns.first?.1.minX ?? box.maxX - 90) - x - 39
             let meter = columns.contains { $0.0 == .live }
             brand(platform, in: CGRect(x + 20, mid - 7, 14, 14))
@@ -165,13 +168,13 @@ struct MonitorCard {
                 }
             }
             if columns.isEmpty {
-                text(state.rawValue, x: box.maxX - 25, y: mid, size: 11.5,
+                text(state.localizedTitle, x: box.maxX - 25, y: mid, size: 11.5,
                      ink: state.readable ? mint : amber, alignment: .right)
             }
             drawValues(platform, at: mid)
         }
         if pages > 1 {
-            text("共 \(metrics.platforms.count) 个客户端", x: x + 21, y: next.midY, size: 11, ink: mist, alignment: .left)
+            text(L("count.clients", String(metrics.platforms.count)), x: x + 21, y: next.midY, size: 11, ink: mist, alignment: .left)
             for (rect, selected, symbol) in [(previous, Target.previousPage, "‹"), (next, .nextPage, "›")] {
                 rounded(rect.inset(2), 5, hover == selected ? 0x36726f : 0x275056)
                 text(symbol, x: rect.midX, y: rect.midY - 1, size: 17, weight: .bold, ink: mint)
@@ -201,8 +204,8 @@ struct MonitorCard {
                     ink = amber
                 }
                 let marker = kind != .live && incomplete && output != nil ? "*" : ""
-                let shown = pending && kind != .live ? "汇总中" : value + marker
-                if isTotal && shown.count <= 6 && shown.allSatisfy({ $0.isNumber || $0 == "." || $0 == "," }) {
+                let shown = pending && kind != .live ? L("wall.pending") : value + marker
+                if isTotal && shown.count <= 6 && shown.allSatisfy({ $0.isNumber || $0 == "." || $0 == "," || $0.isWhitespace }) {
                     WallDisplay.number(shown, center: CGPoint(x: column.midX, y: mid), step: 2, ink: ink)
                     continue
                 }

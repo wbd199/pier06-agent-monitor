@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleExecutable</key><string>Pier06</string>
     <key>CFBundleIdentifier</key><string>local.pier06.studio</string>
     <key>CFBundleName</key><string>Pier 06</string>
@@ -22,7 +22,7 @@
     <key>SURequireFeedBundleIdentifier</key><true/>
     <key>SUSignedFeedFailureExpirationInterval</key><integer>0</integer>
     <key>SUAllowsPackageUpdates</key><false/>
-    <key>NSLocationUsageDescription</key><string>用大致位置在本机计算日出和日落，让工作室跟随当地天色。无需持续定位。</string>
+    <key>NSLocationUsageDescription</key><string>Pier 06 uses your approximate location to calculate sunrise and sunset on your Mac. No continuous tracking.</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>

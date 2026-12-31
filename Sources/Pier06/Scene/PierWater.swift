@@ -45,7 +45,7 @@ final class PierWater {
                                    bitmapInfo: CGImageAlphaInfo.none.rawValue),
               let input = rgba.data?.assumingMemoryBound(to: UInt8.self),
               let output = gray.data?.assumingMemoryBound(to: UInt8.self)
-        else { throw ArtError.missing("前景海面") }
+        else { throw ArtError.missing(L("art.water")) }
         rgba.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
         for i in 0..<(width * height) {
             // 仅取原画中青蓝色的水。木桩、岩石、白色泡沫及半透明外沿保持原样。
@@ -66,7 +66,7 @@ final class PierWater {
             gray.addLine(to: CGPoint(x: x + radius, y: Self.bounds.minY))
             gray.fillPath()
         }
-        guard let image = gray.makeImage() else { throw ArtError.missing("前景海面") }
+        guard let image = gray.makeImage() else { throw ArtError.missing(L("art.water")) }
         mask = image
     }
 

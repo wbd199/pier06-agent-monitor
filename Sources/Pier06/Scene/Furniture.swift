@@ -39,7 +39,7 @@ enum ArtError: LocalizedError {
     case missing(String)
     var errorDescription: String? {
         switch self {
-        case .missing(let name): return "无法载入工作室图层 \(name)"
+        case .missing(let name): return L("art.missing", name)
         }
     }
 }
@@ -60,24 +60,6 @@ final class Artwork {
     var treadmillRail: Texture!
     var deckFront: [Texture] = []
 
-    // SwiftPM 测试和预览直接读取源码树中的素材，安装版从应用包加载。
-    private static let sourceArtwork: URL? = {
-        let files = FileManager.default
-        let cwd = URL(fileURLWithPath: files.currentDirectoryPath, isDirectory: true)
-        for root in [cwd, Bundle.main.executableURL?.deletingLastPathComponent()].compactMap({ $0 }) {
-            var folder = root.standardizedFileURL
-            while folder.path != "/" {
-                let artwork = folder.appendingPathComponent("Artwork/Runtime", isDirectory: true)
-                if files.fileExists(atPath: folder.appendingPathComponent("Package.swift").path),
-                    files.fileExists(atPath: artwork.appendingPathComponent("Island.png").path) {
-                    return artwork
-                }
-                folder.deleteLastPathComponent()
-            }
-        }
-        return nil
-    }()
-
     static func image(_ name: String, width: Int, height: Int, thumbnail: Int? = nil) throws -> CGImage {
         let file: URL
         if Bundle.main.bundleURL.pathExtension == "app" {
@@ -87,8 +69,8 @@ final class Artwork {
             }
             file = resource
         } else {
-            guard let local = sourceArtwork else { throw ArtError.missing(name) }
-            file = local.appendingPathComponent("\(name).png")
+            guard let local = StudioResources.sourceRoot else { throw ArtError.missing(name) }
+            file = local.appendingPathComponent("Artwork/Runtime/\(name).png")
         }
         guard let png = CGImageSourceCreateWithURL(file as CFURL, nil) else { throw ArtError.missing(name) }
         let image: CGImage?

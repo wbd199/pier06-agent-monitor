@@ -55,20 +55,20 @@ enum Place: Equatable, Hashable {
     }
     var label: String {
         switch self {
-        case .desk: return "工位"
-        case .coffee: return "喝咖啡"
-        case .arcade: return "玩街机"
-        case .reading: return "看书"
-        case .treadmill: return "跑步"
-        case .stretch: return "伸懒腰"
-        case .lounge: return "露台看海"
-        case .fishing: return "露台钓鱼"
-        case .meeting: return "开会"
-        case .server: return "机房"
-        case .support: return "协作"
-        case .roaming: return "等座"
-        case .chat: return "聊天"
-        case .exit: return "下班"
+        case .desk: return L("place.desk")
+        case .coffee: return L("place.coffee")
+        case .arcade: return L("place.arcade")
+        case .reading: return L("place.reading")
+        case .treadmill: return L("place.treadmill")
+        case .stretch: return L("place.stretch")
+        case .lounge: return L("place.lounge")
+        case .fishing: return L("place.fishing")
+        case .meeting: return L("place.meeting")
+        case .server: return L("place.server")
+        case .support: return L("place.support")
+        case .roaming: return L("place.roaming")
+        case .chat: return L("place.chat")
+        case .exit: return L("place.exit")
         }
     }
     var seat: Int? {

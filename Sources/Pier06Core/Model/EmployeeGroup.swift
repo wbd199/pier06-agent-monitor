@@ -2,14 +2,6 @@ import Foundation
 
 public enum EmployeeMode: String, CaseIterable, Sendable {
     case session, project, client
-
-    public var title: String {
-        switch self {
-        case .session: return "按会话"
-        case .project: return "按项目"
-        case .client: return "按客户端"
-        }
-    }
 }
 
 /// 在去重、来源与模型过滤之后合并。分组仅决定在场角色，不改动任务和用量快照。
