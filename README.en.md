@@ -25,8 +25,8 @@ Pier 06 is a desktop monitor for AI agents on macOS. Sessions from Codex, Antigr
 
 ![Hover to expand the miniature studio, move away to shrink it, then drag it to the right edge and hover over the wooden tab to reopen it](docs/images/Pier06-WindowModes.gif)
 
-- **[Picture in Picture](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md#画中画)**. Right-click the studio and choose **画中画** to shrink it to a [192 × 128 point window](docs/images/Pier06-Picture.png). Hover or click to expand it. The studio stays open while you inspect sessions or usage and shrinks back when you move away.
-- **[Edge tab](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md#贴边收纳)**. Right-click in either mode, enable **贴边收纳**, and drag the studio to the left or right edge of your screen. Animations pause while the [wooden tab](docs/images/Pier06-EdgeTab.png) shows active tasks, pending approvals, errors, and total output speed. Hover to expand it or drag it away from the edge to restore the window.
+- **[Picture in Picture](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.1/docs/usage.md#画中画)**. Right-click the studio and choose **画中画** to shrink it to a [192 × 128 point window](docs/images/Pier06-Picture.png). Hover or click to expand it. The studio stays open while you inspect sessions or usage and shrinks back when you move away.
+- **[Edge tab](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.1/docs/usage.md#贴边收纳)**. Right-click in either mode and enable **贴边收纳**. Release the studio at either edge of the screen to collapse it into a [wooden tab](docs/images/Pier06-EdgeTab.png). Scene animations pause while the tab shows active tasks, pending approvals, errors, and total output speed. Hover again or click to expand it. Drag it away from the edge to restore the window.
 
 ## Gallery
 
@@ -38,7 +38,7 @@ Hover over the wall display at the top left, click **置顶** (Pin), then hover 
 
 [![Hovering over the wall display, pinning the output panel, and hovering over the clock to reveal quotas and reset times](docs/images/Pier06-Boards.gif)](docs/images/Pier06-Boards.png)
 
-The demo uses simulated sessions. [Session details](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/images/Pier06-Members.png) · [Roster at night](docs/images/Pier06-Members-Night.png) · [Daily token usage](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/images/Pier06-Today.png) · [Quotas and resets](docs/images/Pier06-Reset.png)
+The demo uses simulated sessions. [Session details](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.1/docs/images/Pier06-Members.png) · [Roster at night](docs/images/Pier06-Members-Night.png) · [Daily token usage](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.1/docs/images/Pier06-Today.png) · [Quotas and resets](docs/images/Pier06-Reset.png)
 
 ## Installation
 
@@ -49,7 +49,7 @@ Requires **macOS 14 or later** on Apple silicon or Intel.
 1. Download `Pier06-macOS.zip` from [GitHub Releases](https://github.com/wbd199/pier06-agent-monitor/releases/latest). The same page includes `SHA256SUMS.txt` for verification.
 2. Unzip the archive, drag `Pier 06.app` to Applications, and open it.
 
-**First launch.** Version 1.1.0 uses an ad hoc signature and has not been notarized by Apple. If macOS cannot verify the developer, check that you downloaded the ZIP from the official repository and verify its SHA-256 checksum. If you trust the app, follow [Apple’s instructions](https://support.apple.com/en-us/102445) to select **Open Anyway** in System Settings → Privacy & Security.
+**First launch.** Version 1.1.1 uses an ad hoc signature and has not been notarized by Apple. If macOS cannot verify the developer, check that you downloaded the ZIP from the official repository and verify its SHA-256 checksum. If you trust the app, follow [Apple’s instructions](https://support.apple.com/en-us/102445) to select **Open Anyway** in System Settings → Privacy & Security.
 
 Pier 06 checks for updates every six hours by default and asks before downloading. To check manually, right-click the studio and choose **检查更新…** (Check for Updates). Both the download link and the in-app updater follow the latest published release, which may be labeled Alpha or Beta.
 
@@ -93,7 +93,7 @@ Pier 06 supports 14 sources. Claude Code and Claude Desktop share one entry. Ava
 
 The detailed guides are in Chinese.
 
-[User guide](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md) · [Clients and data](docs/clients.md) · [Artwork and characters](docs/artwork.md)
+[User guide](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.1/docs/usage.md) · [Clients and data](docs/clients.md) · [Artwork and characters](docs/artwork.md)
 
 [Architecture](docs/architecture.md) · [Building and testing](docs/testing.md) · [Release process](docs/releases.md) · [Release notes](https://github.com/wbd199/pier06-agent-monitor/releases)
 
