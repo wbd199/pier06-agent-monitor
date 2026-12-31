@@ -9,8 +9,8 @@
     <key>CFBundleDisplayName</key><string>Pier 06</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>Pier06.icns</string>
-    <key>CFBundleShortVersionString</key><string>0.4.28</string>
-    <key>CFBundleVersion</key><string>48</string>
+    <key>CFBundleShortVersionString</key><string>1.0.0</string>
+    <key>CFBundleVersion</key><string>49</string>
     <key>SUFeedURL</key><string>https://github.com/wbd199/pier06-agent-monitor/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key><string>CUq2OVKAbOYmcu0IHzUB+bq3Kep2RaxTCBDJyMCmjdI=</string>
     <key>SUEnableAutomaticChecks</key><true/>

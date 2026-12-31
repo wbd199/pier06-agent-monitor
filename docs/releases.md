@@ -18,7 +18,7 @@
 
 1. 在 [Info.plist](../Scripts/Info.plist) 更新 `CFBundleShortVersionString` 和 `CFBundleVersion`。前者采用三段版本号，每次发布都要递增后者的整数构建号。运行[自动化测试和窗口自检](testing.md)。
 2. 确认登录钥匙串里有与 `SUPublicEDKey` 配对的 [Sparkle 签名密钥](https://sparkle-project.org/documentation/)。账户名与应用标识 `local.pier06.studio` 一致。已有用户依赖这个公钥。请保管好原密钥，不要在每次发布时重新生成，也不要将私钥放进仓库或发布附件。
-3. 准备 Developer ID Application 签名身份与 [Apple 公证](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)所用的 `notarytool` 钥匙串配置。将下面两个变量设成本机的身份和配置名称，然后打包。
+3. 公开分发推荐使用 Developer ID Application 签名和 [Apple 公证](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)。准备好 `notarytool` 钥匙串配置后，将下面两个变量设成本机的身份和配置名称，然后打包。
 
 ```sh
 export PIER06_CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"
@@ -26,13 +26,15 @@ export PIER06_NOTARY_PROFILE="pier06-notary"
 ./Scripts/release.sh
 ```
 
-[打包脚本](../Scripts/package.sh)签名应用与内嵌框架。[发布脚本](../Scripts/release.sh)提交公证并将票据附到应用，压缩后重新解包，核对签名和版本，再生成并验证清单与 ZIP 的签名。首次读取密钥时，macOS 可能需要在已解锁的桌面上确认。未配置 Apple 公证时脚本会发出警告，产物只用于本地验证。
+未设置这两个变量时，直接运行 `./Scripts/release.sh` 会使用本地临时签名，跳过 Apple 公证。首版 1.0.0 采用此方式。macOS 可能阻止首次打开，请在下载页和发布说明中注明签名状态与[安装方法](../README.md#安装包与更新)。
+
+[打包脚本](../Scripts/package.sh)签名应用。[发布脚本](../Scripts/release.sh)在配置了公证时提交公证并将票据附到应用。两种方式都会重新解包，核对签名和版本，再生成并验证清单与 ZIP 的 Sparkle 签名。首次读取密钥时，macOS 可能需要在已解锁的桌面上确认。
 
 脚本只生成本地文件，不创建 Git 标签或发布版本。检查通过后文件写入 `build/release/vX.Y.Z/`。如同名目录已存在，脚本会停止。不要直接编辑生成的 XML 或重新压缩 ZIP，否则签名会失效。
 
 ## 上传到 GitHub Releases
 
-先将对应源码及同名标签推送到 GitHub。可以在 Releases 页面创建草稿，也可以在项目根目录执行以下命令。上传前应确认签名和公证都已通过。
+先将对应源码及同名标签推送到 GitHub。确认脚本校验通过、发布说明与实际签名和公证状态一致。可以在 Releases 页面创建草稿，也可以在项目根目录执行以下命令。
 
 ```sh
 version=$(plutil -extract CFBundleShortVersionString raw -o - Scripts/Info.plist)

@@ -18,7 +18,15 @@ Pier 06 是 macOS 上的 AI Agent 监控工具。它把 Codex、Antigravity、Cl
 
 适用于搭载 Apple 芯片或 Intel 处理器的 Mac，需要 **macOS 14 或更高版本**。
 
-安装包和在线更新将随首个正式版一起提供。发布前请[从源码安装](#从源码安装)。
+### 安装包与更新
+
+[下载 macOS 通用版 ZIP](https://github.com/wbd199/pier06-agent-monitor/releases/latest/download/Pier06-macOS.zip) · [全部版本与校验文件](https://github.com/wbd199/pier06-agent-monitor/releases)
+
+解压后将 `Pier 06.app` 拖到「应用程序」并打开。
+
+**首次打开**　1.0.0 使用本地临时签名，未经过 Apple 公证。若 macOS 提示无法验证开发者，请先确认安装包来自上方的官方仓库并核对 SHA-256。确认信任后，可按 [Apple 的说明](https://support.apple.com/zh-cn/102445)在「系统设置 → 隐私与安全性」中选择「仍要打开」。
+
+应用默认每 6 小时检查一次更新。菜单栏出现 ↑ 时，点开菜单选择「查看更新」，确认后才会下载。也可以右键工作室选择「检查更新…」，或在「设置 → 软件更新」关闭自动检查。
 
 ### 从源码安装
 
@@ -28,12 +36,6 @@ Pier 06 是 macOS 上的 AI Agent 监控工具。它把 Codex、Antigravity、Cl
 PIER06_APP="/Applications/Pier 06.app" ./Scripts/package.sh &&
   open -g "/Applications/Pier 06.app"
 ```
-
-### 安装包与更新
-
-[下载 macOS 通用版 ZIP](https://github.com/wbd199/pier06-agent-monitor/releases/latest/download/Pier06-macOS.zip) · [全部版本与校验文件](https://github.com/wbd199/pier06-agent-monitor/releases)
-
-解压后将 `Pier 06.app` 拖到「应用程序」并打开。默认每 6 小时检查一次更新。菜单栏出现 ↑ 时，点开菜单选择「查看更新」，确认后才会下载。也可以右键工作室选择「检查更新…」，或在「设置 → 软件更新」关闭自动检查。
 
 ## 首次使用
 

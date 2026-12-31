@@ -46,7 +46,7 @@ if [[ -n "${PIER06_NOTARY_PROFILE:-}" ]]; then
     xcrun stapler staple "$app"
     xcrun stapler validate "$app"
 else
-    echo "未配置 Apple 公证。此包用于本地验证，公开分发前请完成签名与公证。" >&2
+    echo "未配置 Apple 公证。macOS 可能阻止首次打开，请在发布说明中注明签名与公证状态。" >&2
 fi
 ditto -c -k --keepParent --norsrc "$app" "$stage/$archive"
 ditto -x -k "$stage/$archive" "$work/check"
