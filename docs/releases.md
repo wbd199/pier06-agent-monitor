@@ -47,7 +47,9 @@ dir="build/release/v$version"
     --generate-notes "$dir/Pier06-macOS.zip" "$dir/appcast.xml" "$dir/SHA256SUMS.txt"
 ```
 
-核对草稿中的三个附件和版本说明。Alpha 必须标记为 Pre-release，并保留当前 Latest。每次发布后运行 [publish-feed.sh](../Scripts/publish-feed.sh)，它会核对线上清单、签名、发布类型和构建号，随后仅推送 `updates` 分支。
+核对草稿中的三个附件和版本说明。Alpha 必须标记为 Pre-release，并保留当前 Latest。主线发布后运行 [publish-feed.sh](../Scripts/publish-feed.sh)，它会核对线上清单、签名、发布类型和构建号，随后仅推送 `updates` 分支。
+
+维护版 1.0.1 从 v1.0.0 单独构建，使用分段构建号 49.1。Sparkle 将它排在 1.0.0（49）和 1.1.0-alpha.1（50）之间。此版本仅更新 GitHub Latest，保留抢先体验渠道的构建 50，无需运行发布清单脚本。
 
 ```sh
 case "$version" in
