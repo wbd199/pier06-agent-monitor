@@ -1,80 +1,99 @@
 # Pier 06 · 六号码头
 
-Pier 06 是 macOS 上的 AI Agent 监控工具。它把 Codex、Antigravity、Claude Code 等客户端的会话变成海边工作室里的像素角色。看一眼桌面，就知道谁在工作、谁在等你确认。
+[![Release](https://img.shields.io/github/v/release/wbd199/pier06-agent-monitor?color=08766d)](https://github.com/wbd199/pier06-agent-monitor/releases/latest)
+[![ZIP downloads](https://img.shields.io/github/downloads/wbd199/pier06-agent-monitor/Pier06-macOS.zip?label=ZIP%20downloads&color=147d92&displayAssetName=false)](https://github.com/wbd199/pier06-agent-monitor/releases)
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-35485d)
+[![Code license: MIT](https://img.shields.io/badge/code-MIT-b86329)](LICENSE)
 
-[下载与安装](#下载与安装) · [支持的 14 个客户端](docs/clients.md#默认目录) · [使用指南](docs/usage.md) · [数据与隐私](#数据与隐私)
+六号码头是一款 macOS 桌面 AI Agent 监控工具。Codex、Antigravity、Claude Code 等客户端的会话会化身为海边工作室里的像素角色。看一眼桌面，就知道谁在写代码、谁在开会、谁在等你确认。
 
-![海边工作室里，两位成员正在开会，另一位在机柜前工作](docs/images/Pier06.gif)
+**[下载 macOS 版](https://github.com/wbd199/pier06-agent-monitor/releases/latest/download/Pier06-macOS.zip)** · [安装说明](#下载与安装) · [使用指南](https://github.com/wbd199/pier06-agent-monitor/blob/v1.0.0/docs/usage.md) · [支持的客户端](#支持的客户端) · [English](README.en.md)
 
-[静态图](docs/images/Pier06.png) · [24 秒全景](docs/images/Pier06-in-motion.mp4) · [黄昏](docs/images/Pier06-Dusk.png) · [夜晚](docs/images/Pier06-Night.png) · [换班](docs/images/Pier06-Shift.mp4) · [角色一览](docs/images/Pier06-Crew.png)
+![六号码头的日常，两位成员在开会，另一位在机柜前工作](docs/images/Pier06.gif)
 
-- **工位**　绿灯表示正在工作，黄色问号表示需要确认。点击角色或桌牌，查看[会话详情](docs/images/Pier06-Members.png)。
-- **左上角的墙屏**　悬停查看各客户端的[实时速度和今日输出](docs/images/Pier06-Monitor.png)。点击「今日输出」查看 Token 用量明细。
-- **右上角的挂钟**　悬停查看 Codex 和 Antigravity 的[额度使用进度与重置时间](docs/images/Pier06-Reset.png)。墙屏和挂钟的浮窗都可以单独置顶。
+[24 秒全景](docs/images/Pier06-in-motion.mp4) · [换班动画](docs/images/Pier06-Shift.mp4) · [九种模型角色](docs/images/Pier06-Crew.png) · [工位动作](docs/images/Pier06-DeskActions.png)
 
-六个工位留给最近活跃的成员。去开会、去机房或在海边钓鱼时，工位仍然保留。六席都在忙时，新成员可以边工作边等座，任务和用量照常统计。
+## 核心功能
+
+- **六个工位**　最近活跃的成员保留座位，空闲时会看书、玩街机或钓鱼。六席全忙时，新成员边工作边等座，任务和用量照常统计。
+- **三种分组**　默认一个主会话对应一名成员。也可以按项目合并多个客户端的会话，或让每个客户端只显示一名成员。
+- **实时读数**　菜单栏可显示任务数或每秒输出的 Token 数，速度可看合计或指定客户端。鼠标移到左上角的墙屏，查看各客户端的实时速度、今日平均和今日输出。
+- **额度与重置**　悬停右上角的挂钟，查看 Codex 和 Antigravity 的额度进度及重置时间。[墙屏和挂钟的浮窗](docs/images/Pier06-Boards.png)可分别置顶。
+- **昼夜变化**　海面、窗外和室内灯光随时间渐变。默认按固定时间切换，也可手动选择城市，或跟随所在地的日出日落。
+
+## 工作室一览
+
+| [黄昏](docs/images/Pier06-Dusk.png) | [夜晚](docs/images/Pier06-Night.png) |
+| :---: | :---: |
+| ![夕阳下的海面和工作室](docs/images/Pier06-Dusk.png) | ![入夜后亮起的吊灯和码头](docs/images/Pier06-Night.png) |
+
+[![墙屏按客户端显示每秒输出、今日平均和今日输出](docs/images/Pier06-Metrics.png)](docs/images/Pier06-Monitor.png)
+
+演示使用模拟会话。查看[成员详情](https://github.com/wbd199/pier06-agent-monitor/blob/v1.0.0/docs/images/Pier06-Members.png) · [今日用量](https://github.com/wbd199/pier06-agent-monitor/blob/v1.0.0/docs/images/Pier06-Today.png) · [额度与重置](docs/images/Pier06-Reset.png)
 
 ## 下载与安装
 
-适用于搭载 Apple 芯片或 Intel 处理器的 Mac，需要 **macOS 14 或更高版本**。
+需要 **macOS 14 或更高版本**，支持 Apple 芯片和 Intel Mac。
 
 ### 安装包与更新
 
-[下载最新版 ZIP](https://github.com/wbd199/pier06-agent-monitor/releases/latest/download/Pier06-macOS.zip) · [全部版本与校验文件](https://github.com/wbd199/pier06-agent-monitor/releases)
+1. 从 [GitHub Releases](https://github.com/wbd199/pier06-agent-monitor/releases/latest) 下载 `Pier06-macOS.zip`，同页提供 `SHA256SUMS.txt` 供校验。
+2. 解压后将 `Pier 06.app` 拖到「应用程序」并打开。
 
-当前正式版为 **1.0.0**，可查看[对应版本的使用指南](https://github.com/wbd199/pier06-agent-monitor/blob/v1.0.0/docs/usage.md)。画中画仍在开发中。
+**首次打开**　1.0.0 使用本地临时签名，未经过 Apple 公证。若 macOS 提示无法验证开发者，请先确认安装包来自官方仓库并核对 SHA-256。确认信任后，可按 [Apple 的说明](https://support.apple.com/zh-cn/102445)在「系统设置 → 隐私与安全性」中选择「仍要打开」。
 
-解压后将 `Pier 06.app` 拖到「应用程序」并打开。
-
-**首次打开**　1.0.0 使用本地临时签名，未经过 Apple 公证。若 macOS 提示无法验证开发者，请先确认安装包来自上方的官方仓库并核对 SHA-256。确认信任后，可按 [Apple 的说明](https://support.apple.com/zh-cn/102445)在「系统设置 → 隐私与安全性」中选择「仍要打开」。
-
-下载链接和应用内更新都指向最新发布的版本，包括标有 Alpha 或 Beta 的测试版。应用默认每 6 小时检查一次更新。菜单栏出现 ↑ 时，点开菜单选择「查看更新」，确认后才会下载。也可以右键工作室选择「检查更新…」，或在「设置 → 软件更新」关闭自动检查。
+应用默认每 6 小时检查更新，确认后才会下载。也可以右键工作室选择「检查更新…」。下载链接和应用内更新都跟随最新发布版本，可能包含标有 Alpha 或 Beta 的测试版。
 
 ### 从源码安装
 
-请使用包含 Swift 6.0 或更高版本编译器的 Xcode。若 Pier 06 已在运行，请先从菜单栏退出。在包含 `Package.swift` 的项目根目录执行以下命令，首次构建会下载 Sparkle。
+使用包含 Swift 6.0 或更高版本编译器的 Xcode。先退出正在运行的六号码头，再在项目根目录执行以下命令。首次构建会下载 Sparkle。
 
 ```sh
 PIER06_APP="/Applications/Pier 06.app" ./Scripts/package.sh &&
   open -g "/Applications/Pier 06.app"
 ```
 
-## 首次使用
+## 快速开始
 
-点击菜单栏的锚图标或读数，选择「设置」。默认开启 Codex 和 Antigravity，显示全部模型。一个主会话对应一名成员。
+1. **选择客户端。** 点击菜单栏的锚图标或读数，打开「设置 → 客户端」。默认开启 Codex 和 Antigravity。在「模型与角色」中可筛选模型。
+2. **发起任务。** 在已开启的客户端中启动一个本地会话。绿灯表示工作中，黄色问号表示待确认，红色感叹号表示失败。点击角色或桌牌查看详情。
+3. **调整视图。** 右键工作室，在「员工分组」中切换会话、项目或客户端。点击码头前梁的船锚查看全部成员。
 
-- 在「客户端」勾选其他来源，如 Gemini CLI 或 OpenCode。
-- 在「模型与角色」筛选要显示的模型。
-- 右键工作室，在「员工分组」中切换为[按项目或客户端分组](docs/usage.md#员工分组与换班)。
-- 屏幕空间有限时，右键开启[画中画](docs/usage.md#画中画)，悬停可展开工作室。也可以单独开启[贴边收纳](docs/usage.md#贴边收纳)，拖到屏幕左右边缘收成木牌。
+**工位是空的？** 只有客户端在本机写入会话记录后，六号码头才能显示成员。请检查[会话目录和读取状态](docs/clients.md#读取状态)，再确认对应模型已勾选。
 
-全部 14 个客户端均通过[离线样本验证](docs/clients.md#支持范围)，其中 Codex 和 Antigravity 还在 Mac 上做过实机验证。
+## 支持的客户端
 
-**工位是空的？** 上方动图使用模拟会话。Pier 06 只显示能在本机读到的会话。先在已开启的客户端发起一个任务，再到「设置 → 客户端」检查[会话目录和读取状态](docs/clients.md#读取状态)。
+| 验证方式 | 客户端 |
+| --- | --- |
+| Mac 实机与离线样本 | Codex、Antigravity |
+| 离线样本 | Claude Code 与 Claude Desktop、DeepSeek Harness、Gemini CLI、OpenCode 2、Kimi Code CLI、千问 Go、ZCode、Grok Build、MiniMax Code、Pi Coding Agent、CodeBuddy Code、WorkBuddy |
+
+共支持 14 个来源，Claude Code 与 Claude Desktop 共用一个入口。各客户端提供的数据不同，详见[默认目录](docs/clients.md#默认目录)和[支持范围](docs/clients.md#支持范围)。
 
 ## 数据与隐私
 
-Pier 06 在本机以只读方式解析会话记录，不会回复消息、批准操作或中断任务。解析时可能读到同一条记录中的正文和工具数据。应用不另存原始日志或会话标题。详见[本机数据与隐私](docs/clients.md#本机数据与隐私)。
-
-- **联网**　检查更新时从 GitHub Releases 获取签名清单，不发送会话、项目名或用量。查询 Antigravity 额度时，本机 CLI 可能通过已登录的账户访问服务端。
-- **定位**　场景光线默认按固定时间变化。只有选择「跟随所在地」才会请求大致位置。
-- **屏幕共享**　在「设置 → 工作室」打开「隐藏项目名、成员名和会话标题」，设置中的会话目录也会一起隐藏。
+- **本机只读**　六号码头在本机解析会话记录，可能读到同一条记录中的正文和工具数据。应用不另存原始日志或会话标题，也不会替你回复、批准操作或中断任务。
+- **联网与定位**　检查更新时从 GitHub 获取签名清单，不发送会话、项目名或用量。查询 Antigravity 额度时，本机 CLI 可能通过已登录账户联网。只有选择「跟随所在地」才会请求大致位置。
+- **共享屏幕**　在「设置 → 工作室」开启「隐藏项目名、成员名和会话标题」，设置中的会话目录也会隐藏。
 
 ## 文档
 
-| 主题 | 内容 |
-| --- | --- |
-| [工作室使用指南](docs/usage.md) | 状态灯、桌面操作、数据大屏、额度、分组和场景光线 |
-| [客户端与数据](docs/clients.md) | 默认目录、模型筛选、用量计算、隐私和常见问题 |
-| [代码结构](docs/architecture.md) | 从本地事件到工位、动作和画面的处理流程 |
-| [构建与测试](docs/testing.md) | 本地打包、自动化测试、场景预览和[性能测量](docs/testing.md#性能测量) |
-| [发布更新](docs/releases.md) | 通用安装包、签名、公证和 GitHub Releases |
-| [美术与署名](docs/artwork.md) | 原画、角色图集、动作帧和参考作品 |
+[工作室使用指南](https://github.com/wbd199/pier06-agent-monitor/blob/v1.0.0/docs/usage.md) · [客户端与数据](docs/clients.md) · [美术与角色](docs/artwork.md)
 
-## 许可与致谢
+[代码结构](docs/architecture.md) · [构建与测试](docs/testing.md) · [发布流程](docs/releases.md) · [版本记录](https://github.com/wbd199/pier06-agent-monitor/releases)
 
-Pier 06 自有源代码、测试和构建脚本采用 [MIT 许可证](LICENSE)。第三方代码沿用各自的许可证。场景、角色图集、图标、截图和视频不在 MIT 授权范围内。
+## 参与贡献
 
-部分会话解析、测速与额度读取代码来自 [Agent Speed v1.13.2](https://github.com/zoefix/agent-speed/tree/v1.13.2/macos/Sources/AgentSpeedCore)，详见[复用范围与许可](ThirdParty/AgentSpeed/README.md)。压缩日志由 [Zstandard](ThirdParty/Zstandard/README.md) 解码。应用更新使用 [Sparkle 2.11.2](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.2)。三者的许可证均随应用分发。
+欢迎通过 [Issues](https://github.com/wbd199/pier06-agent-monitor/issues) 反馈问题、分享客户端兼容性结果或提出建议。报告问题时，请附上 macOS、六号码头和客户端版本，以及复现步骤、预期和实际结果。请隐去项目名和个人路径，避免上传原始会话记录或密钥。
 
-工作室角色参考了 ZipZipPipe 的视频、JerryZRic 的社区设定图和 SelinLee 的 Q 版三视图。具体来源与使用说明见[作品出处](docs/artwork.md#作品出处)。
+提交 [Pull Request](https://github.com/wbd199/pier06-agent-monitor/pulls) 时，请说明改动和验证方式。界面调整可以附上使用模拟会话的截图，客户端适配可以附上脱敏的最小样本。
+
+## 致谢
+
+部分会话解析、测速与额度读取代码来自 [Agent Speed v1.13.2](https://github.com/zoefix/agent-speed/tree/v1.13.2/macos/Sources/AgentSpeedCore)，详见[复用范围与许可](ThirdParty/AgentSpeed/README.md)。压缩日志由 [Zstandard](ThirdParty/Zstandard/README.md) 解码，应用更新使用 [Sparkle 2.11.2](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.2)。三者的许可证均随应用分发。
+
+工作室角色参考了 ZipZipPipe 的视频、JerryZRic 的社区设定图和 SelinLee 的 Q 版三视图。详见[作品出处](docs/artwork.md#作品出处)。
+
+## 许可证
+
+六号码头自有的源代码、测试和构建脚本采用 [MIT 许可证](LICENSE)。第三方代码沿用各自的许可证。场景、角色图集、图标、截图和视频不在 MIT 授权范围内。
