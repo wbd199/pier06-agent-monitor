@@ -7,7 +7,7 @@
 
 六号码头是一款 macOS 桌面 AI Agent 监控工具。Codex、Antigravity、Claude Code 等客户端的会话会化身为海边工作室里的像素角色。看一眼桌面，就知道谁在写代码、谁在开会、谁在等你确认。
 
-**[下载 macOS 版](https://github.com/wbd199/pier06-agent-monitor/releases/latest/download/Pier06-macOS.zip)** · [安装说明](#下载与安装) · [使用指南](https://github.com/wbd199/pier06-agent-monitor/blob/v1.0.0/docs/usage.md) · [支持的客户端](#支持的客户端) · [English](README.en.md)
+**[下载 macOS 版](https://github.com/wbd199/pier06-agent-monitor/releases/latest/download/Pier06-macOS.zip)** · [安装说明](#下载与安装) · [使用指南](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md) · [支持的客户端](#支持的客户端) · [English](README.en.md)
 
 ![六号码头的日常，两位成员在开会，另一位在机柜前工作](docs/images/Pier06.gif)
 
@@ -21,6 +21,16 @@
 - **额度与重置**　悬停右上角的挂钟，查看 Codex 和 Antigravity 的额度进度及重置时间。[墙屏和挂钟的浮窗](docs/images/Pier06-Boards.png)可分别置顶。
 - **昼夜变化**　海面、窗外和室内灯光随时间渐变。默认按固定时间切换，也可手动选择城市，或跟随所在地的日出日落。
 
+## 小屏幕上的工作室
+
+<p>
+  <img src="docs/images/Pier06-Picture.png" width="192" alt="画中画保留工位状态灯和实时总速度">
+  <img src="docs/images/Pier06-EdgeTab.png" width="36" alt="侧边木牌显示任务数和实时总速度">
+</p>
+
+- **[画中画](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md#画中画)**　右键工作室，选择「画中画」，即可缩成 192 × 128 点的小窗。悬停或单击即可展开。查看成员和用量时保持展开，移开鼠标后缩回原位。
+- **[贴边收纳](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md#贴边收纳)**　普通窗口和画中画都能用。开启后拖到屏幕左侧或右侧，工作室收成一块木牌，显示工作中、待确认、异常数量和实时总速度。收纳时暂停场景动画。
+
 ## 工作室一览
 
 | [黄昏](docs/images/Pier06-Dusk.png) | [夜晚](docs/images/Pier06-Night.png) |
@@ -29,7 +39,7 @@
 
 [![墙屏按客户端显示每秒输出、今日平均和今日输出](docs/images/Pier06-Metrics.png)](docs/images/Pier06-Monitor.png)
 
-演示使用模拟会话。查看[成员详情](https://github.com/wbd199/pier06-agent-monitor/blob/v1.0.0/docs/images/Pier06-Members.png) · [今日用量](https://github.com/wbd199/pier06-agent-monitor/blob/v1.0.0/docs/images/Pier06-Today.png) · [额度与重置](docs/images/Pier06-Reset.png)
+演示使用模拟会话。查看[成员详情](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/images/Pier06-Members.png) · [夜间名册](docs/images/Pier06-Members-Night.png) · [今日用量](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/images/Pier06-Today.png) · [额度与重置](docs/images/Pier06-Reset.png)
 
 ## 下载与安装
 
@@ -40,7 +50,7 @@
 1. 从 [GitHub Releases](https://github.com/wbd199/pier06-agent-monitor/releases/latest) 下载 `Pier06-macOS.zip`，同页提供 `SHA256SUMS.txt` 供校验。
 2. 解压后将 `Pier 06.app` 拖到「应用程序」并打开。
 
-**首次打开**　1.0.0 使用本地临时签名，未经过 Apple 公证。若 macOS 提示无法验证开发者，请先确认安装包来自官方仓库并核对 SHA-256。确认信任后，可按 [Apple 的说明](https://support.apple.com/zh-cn/102445)在「系统设置 → 隐私与安全性」中选择「仍要打开」。
+**首次打开**　1.1.0 使用本地临时签名，未经过 Apple 公证。若 macOS 提示无法验证开发者，请先确认安装包来自官方仓库并核对 SHA-256。确认信任后，可按 [Apple 的说明](https://support.apple.com/zh-cn/102445)在「系统设置 → 隐私与安全性」中选择「仍要打开」。
 
 应用默认每 6 小时检查更新，确认后才会下载。也可以右键工作室选择「检查更新…」。下载链接和应用内更新都跟随最新发布版本，可能包含标有 Alpha 或 Beta 的测试版。
 
@@ -58,6 +68,8 @@ PIER06_APP="/Applications/Pier 06.app" ./Scripts/package.sh &&
 1. **选择客户端。** 点击菜单栏的锚图标或读数，打开「设置 → 客户端」。默认开启 Codex 和 Antigravity。在「模型与角色」中可筛选模型。
 2. **发起任务。** 在已开启的客户端中启动一个本地会话。绿灯表示工作中，黄色问号表示待确认，红色感叹号表示失败。点击角色或桌牌查看详情。
 3. **调整视图。** 右键工作室，在「员工分组」中切换会话、项目或客户端。点击码头前梁的船锚查看全部成员。
+
+若要在登录 Mac 时自动打开工作室，请在「设置 → 工作室 → 启动与窗口」开启「登录时自动启动」。默认关闭。
 
 **工位是空的？** 只有客户端在本机写入会话记录后，六号码头才能显示成员。请检查[会话目录和读取状态](docs/clients.md#读取状态)，再确认对应模型已勾选。
 
@@ -78,7 +90,7 @@ PIER06_APP="/Applications/Pier 06.app" ./Scripts/package.sh &&
 
 ## 文档
 
-[工作室使用指南](https://github.com/wbd199/pier06-agent-monitor/blob/v1.0.0/docs/usage.md) · [客户端与数据](docs/clients.md) · [美术与角色](docs/artwork.md)
+[工作室使用指南](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md) · [客户端与数据](docs/clients.md) · [美术与角色](docs/artwork.md)
 
 [代码结构](docs/architecture.md) · [构建与测试](docs/testing.md) · [发布流程](docs/releases.md) · [版本记录](https://github.com/wbd199/pier06-agent-monitor/releases)
 

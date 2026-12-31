@@ -21,6 +21,16 @@ Pier 06 is a desktop monitor for AI agents on macOS. Sessions from Codex, Antigr
 - **Quotas and reset times.** Hover over the clock to check Codex and Antigravity usage limits. You can pin the [clock and wall display panels](docs/images/Pier06-Boards.png) independently.
 - **Day and night.** The sea, sky, and studio lights follow a fixed schedule by default. Choose a city or use your approximate location to follow local sunrise and sunset.
 
+## On a smaller screen
+
+<p>
+  <img src="docs/images/Pier06-Picture.png" width="192" alt="Miniature studio with desk status lights and live output speed">
+  <img src="docs/images/Pier06-EdgeTab.png" width="36" alt="Wooden edge tab showing task counts and live output speed">
+</p>
+
+- **[Picture in Picture](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md#画中画)**. Right-click the studio and choose **画中画** to shrink it to 192 × 128 points. Hover or click to expand it. The studio stays open while you inspect sessions or usage and shrinks back when you move away.
+- **[Edge tab](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md#贴边收纳)** (贴边收纳). Enable this in either window mode and drag the studio to the left or right edge of your screen. Animations pause. A wooden tab shows active tasks, pending approvals, errors, and total output speed.
+
 ## Gallery
 
 | [Dusk](docs/images/Pier06-Dusk.png) | [Night](docs/images/Pier06-Night.png) |
@@ -29,7 +39,7 @@ Pier 06 is a desktop monitor for AI agents on macOS. Sessions from Codex, Antigr
 
 [![Wall display showing current speed, average speed, and total output by client](docs/images/Pier06-Metrics.png)](docs/images/Pier06-Monitor.png)
 
-The demo uses simulated sessions. [Session details](https://github.com/wbd199/pier06-agent-monitor/blob/v1.0.0/docs/images/Pier06-Members.png) · [Daily token usage](https://github.com/wbd199/pier06-agent-monitor/blob/v1.0.0/docs/images/Pier06-Today.png) · [Quotas and resets](docs/images/Pier06-Reset.png)
+The demo uses simulated sessions. [Session details](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/images/Pier06-Members.png) · [Roster at night](docs/images/Pier06-Members-Night.png) · [Daily token usage](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/images/Pier06-Today.png) · [Quotas and resets](docs/images/Pier06-Reset.png)
 
 ## Installation
 
@@ -40,7 +50,7 @@ Requires **macOS 14 or later** on Apple silicon or Intel.
 1. Download `Pier06-macOS.zip` from [GitHub Releases](https://github.com/wbd199/pier06-agent-monitor/releases/latest). The same page includes `SHA256SUMS.txt` for verification.
 2. Unzip the archive, drag `Pier 06.app` to Applications, and open it.
 
-**First launch.** Version 1.0.0 uses an ad hoc signature and has not been notarized by Apple. If macOS cannot verify the developer, check that you downloaded the ZIP from the official repository and verify its SHA-256 checksum. If you trust the app, follow [Apple’s instructions](https://support.apple.com/en-us/102445) to select **Open Anyway** in System Settings → Privacy & Security.
+**First launch.** Version 1.1.0 uses an ad hoc signature and has not been notarized by Apple. If macOS cannot verify the developer, check that you downloaded the ZIP from the official repository and verify its SHA-256 checksum. If you trust the app, follow [Apple’s instructions](https://support.apple.com/en-us/102445) to select **Open Anyway** in System Settings → Privacy & Security.
 
 Pier 06 checks for updates every six hours by default and asks before downloading. To check manually, right-click the studio and choose **检查更新…** (Check for Updates). Both the download link and the in-app updater follow the latest published release, which may be labeled Alpha or Beta.
 
@@ -60,6 +70,8 @@ The app uses Chinese labels. Here are the controls you'll need first.
 1. **Choose clients.** Click the anchor or readout in the menu bar and open **设置 → 客户端** (Settings → Clients). Codex and Antigravity are enabled by default. Filter models under **模型与角色** (Models & Characters).
 2. **Start a task** in an enabled client on your Mac. A green light means the agent is working, a yellow question mark means it needs approval, and a red exclamation mark means the task failed. Click a character or desk plaque for details.
 3. **Choose a view.** Right-click the studio and open **员工分组** (Group by) to switch between session, project, and client. Click the anchor on the front of the pier to see the full roster.
+
+To launch Pier 06 when you sign in to your Mac, enable **登录时自动启动** under **设置 → 工作室 → 启动与窗口** (Settings → Studio → Startup & Window). It is off by default.
 
 **Empty desks?** Pier 06 can only display sessions that a client records locally. In **设置 → 客户端**, check the [session directory and read status](docs/clients.md#读取状态), then make sure the model is selected.
 
@@ -82,7 +94,7 @@ Pier 06 supports 14 sources. Claude Code and Claude Desktop share one entry. Ava
 
 The detailed guides are in Chinese.
 
-[User guide](https://github.com/wbd199/pier06-agent-monitor/blob/v1.0.0/docs/usage.md) · [Clients and data](docs/clients.md) · [Artwork and characters](docs/artwork.md)
+[User guide](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md) · [Clients and data](docs/clients.md) · [Artwork and characters](docs/artwork.md)
 
 [Architecture](docs/architecture.md) · [Building and testing](docs/testing.md) · [Release process](docs/releases.md) · [Release notes](https://github.com/wbd199/pier06-agent-monitor/releases)
 
