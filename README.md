@@ -23,13 +23,10 @@
 
 ## 小屏幕上的工作室
 
-<p>
-  <img src="docs/images/Pier06-Picture.png" width="192" alt="画中画保留工位状态灯和实时总速度">
-  <img src="docs/images/Pier06-EdgeTab.png" width="36" alt="侧边木牌显示任务数和实时总速度">
-</p>
+![悬停展开画中画，移开后缩回。把小窗拖到屏幕右侧收成木牌，再悬停展开](docs/images/Pier06-WindowModes.gif)
 
-- **[画中画](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md#画中画)**　右键工作室，选择「画中画」，即可缩成 192 × 128 点的小窗。悬停或单击即可展开。查看成员和用量时保持展开，移开鼠标后缩回原位。
-- **[贴边收纳](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md#贴边收纳)**　普通窗口和画中画都能用。开启后拖到屏幕左侧或右侧，工作室收成一块木牌，显示工作中、待确认、异常数量和实时总速度。收纳时暂停场景动画。
+- **[画中画](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md#画中画)**　右键工作室，选择「画中画」，缩成 192 × 128 点的[小窗](docs/images/Pier06-Picture.png)。悬停或单击展开，查看成员和用量时保持展开，移开鼠标后缩回原位。
+- **[贴边收纳](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md#贴边收纳)**　普通窗口和画中画都能用。右键开启后，拖到屏幕左右边缘即可收成[木牌](docs/images/Pier06-EdgeTab.png)。收纳时暂停场景动画，仍显示工作中、待确认、异常数量和实时总速度。悬停展开，拖离边缘即可恢复原窗口。
 
 ## 工作室一览
 
@@ -37,7 +34,9 @@
 | :---: | :---: |
 | ![夕阳下的海面和工作室](docs/images/Pier06-Dusk.png) | ![入夜后亮起的吊灯和码头](docs/images/Pier06-Night.png) |
 
-[![墙屏按客户端显示每秒输出、今日平均和今日输出](docs/images/Pier06-Metrics.png)](docs/images/Pier06-Monitor.png)
+把鼠标移到左上角的墙屏，点击浮窗里的「置顶」，再移到右上角的挂钟，就能同时查看实时速度、今日输出、已用额度和重置时间。
+
+[![鼠标悬停墙屏查看各客户端的输出，置顶后悬停挂钟展开额度与重置时间](docs/images/Pier06-Boards.gif)](docs/images/Pier06-Boards.png)
 
 演示使用模拟会话。查看[成员详情](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/images/Pier06-Members.png) · [夜间名册](docs/images/Pier06-Members-Night.png) · [今日用量](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/images/Pier06-Today.png) · [额度与重置](docs/images/Pier06-Reset.png)
 

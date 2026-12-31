@@ -23,13 +23,10 @@ Pier 06 is a desktop monitor for AI agents on macOS. Sessions from Codex, Antigr
 
 ## On a smaller screen
 
-<p>
-  <img src="docs/images/Pier06-Picture.png" width="192" alt="Miniature studio with desk status lights and live output speed">
-  <img src="docs/images/Pier06-EdgeTab.png" width="36" alt="Wooden edge tab showing task counts and live output speed">
-</p>
+![Hover to expand the miniature studio, move away to shrink it, then drag it to the right edge and hover over the wooden tab to reopen it](docs/images/Pier06-WindowModes.gif)
 
-- **[Picture in Picture](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md#画中画)**. Right-click the studio and choose **画中画** to shrink it to 192 × 128 points. Hover or click to expand it. The studio stays open while you inspect sessions or usage and shrinks back when you move away.
-- **[Edge tab](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md#贴边收纳)** (贴边收纳). Enable this in either window mode and drag the studio to the left or right edge of your screen. Animations pause. A wooden tab shows active tasks, pending approvals, errors, and total output speed.
+- **[Picture in Picture](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md#画中画)**. Right-click the studio and choose **画中画** to shrink it to a [192 × 128 point window](docs/images/Pier06-Picture.png). Hover or click to expand it. The studio stays open while you inspect sessions or usage and shrinks back when you move away.
+- **[Edge tab](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/usage.md#贴边收纳)**. Right-click in either mode, enable **贴边收纳**, and drag the studio to the left or right edge of your screen. Animations pause while the [wooden tab](docs/images/Pier06-EdgeTab.png) shows active tasks, pending approvals, errors, and total output speed. Hover to expand it or drag it away from the edge to restore the window.
 
 ## Gallery
 
@@ -37,7 +34,9 @@ Pier 06 is a desktop monitor for AI agents on macOS. Sessions from Codex, Antigr
 | :---: | :---: |
 | ![Sunset over the studio and the sea](docs/images/Pier06-Dusk.png) | ![The studio and pier lit up at night](docs/images/Pier06-Night.png) |
 
-[![Wall display showing current speed, average speed, and total output by client](docs/images/Pier06-Metrics.png)](docs/images/Pier06-Monitor.png)
+Hover over the wall display at the top left, click **置顶** (Pin), then hover over the clock at the top right. You can now see live output speed, today's output, quota usage, and reset times together.
+
+[![Hovering over the wall display, pinning the output panel, and hovering over the clock to reveal quotas and reset times](docs/images/Pier06-Boards.gif)](docs/images/Pier06-Boards.png)
 
 The demo uses simulated sessions. [Session details](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/images/Pier06-Members.png) · [Roster at night](docs/images/Pier06-Members-Night.png) · [Daily token usage](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.0/docs/images/Pier06-Today.png) · [Quotas and resets](docs/images/Pier06-Reset.png)
 
