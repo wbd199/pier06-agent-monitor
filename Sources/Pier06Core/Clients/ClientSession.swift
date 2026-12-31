@@ -46,6 +46,8 @@ final class ClientSession {
     private var replies = [String: Reply]()
     private var order = [String]()
     private var callOwner: String?
+    // WorkBuddy 和 CodeBuddy 可能在文本或工具调用之后才写入同一次请求的用量。
+    private var buddyRequestStart: Double?
     private var mirror: String?
     private var turnEnd: Double?
     private var hasSummary = false
@@ -539,13 +541,19 @@ final class ClientSession {
         case .userMessage:
             guard !line.skipRun else { return }
             openCalls.removeAll()
+            buddyRequestStart = t
             begin(t, newTurn: true)
         case .functionCallResult:
             if let call = line.callId { openCalls.remove(call) }
+            if !line.skipRun { buddyRequestStart = t }
             guard openCalls.isEmpty else { return }
-            if line.skipRun { finish(t, .stopped) } else { begin(t) }
+            if line.skipRun {
+                buddyRequestStart = nil
+                finish(t, .stopped)
+            } else { begin(t) }
         case .assistantMessage where line.skipRun:
             if line.isIncomplete || line.hasError {
+                buddyRequestStart = nil
                 openCalls.removeAll()
                 finish(t, line.hasError ? .failed : .stopped)
             }
@@ -553,7 +561,9 @@ final class ClientSession {
             guard !line.isPartialAborted,
                   let key = line.call.messageId ?? line.id.map({ "line/" + $0 }) else { return }
             if let tokens = line.call.tokens, tokens.total > 0 {
-                var r = replies[key] ?? Reply(usage: .zero, start: start, end: t, model: "", final: true)
+                let previous = replies[key]
+                var r = previous ?? Reply(usage: .zero, start: buddyRequestStart, end: t, model: "", final: true)
+                if previous == nil { buddyRequestStart = nil }
                 r.usage = r.usage.merged(with: tokens)
                 r.end = max(t, r.end)
                 r.model = line.call.model ?? r.model
@@ -569,10 +579,14 @@ final class ClientSession {
                 if let call = line.callId { openCalls.insert(call) }
                 begin(t, tool: true)
             } else if line.item == .modelUsage {
+                buddyRequestStart = nil
                 openCalls.removeAll()
                 finish(t)
             } else if line.item == .assistantMessage && openCalls.isEmpty {
-                if line.isCompaction { begin(t) } else { finish(t) }
+                if line.isCompaction {
+                    buddyRequestStart = t
+                    begin(t)
+                } else { finish(t) }
             }
         case .other: break
         }

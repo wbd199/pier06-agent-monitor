@@ -78,7 +78,6 @@ private final class DetailPanel: StudioPanel {
             self.monitor?.configure(next)
         }
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        status.button?.image = NSImage(systemSymbolName: "cat.fill", accessibilityDescription: StudioBrand.title)
         status.button?.setAccessibilityLabel(StudioBrand.title)
         status.button?.imagePosition = .imageLeading
         status.button?.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
@@ -138,6 +137,7 @@ private final class DetailPanel: StudioPanel {
         directory.layout = { [weak self] in self?.resizeRoster() }
         island.delegate = self
         applyPreferences()
+        updateStatus(scene.snapshot)
         island.orderFrontRegardless()
         view.scheduleAnimation()
         constrainAndSave()
@@ -287,6 +287,10 @@ private final class DetailPanel: StudioPanel {
         demand()
     }
     private func updateStatus(_ snapshot: Snapshot) {
+        let showIcon = prefs.bool(forKey: SettingSwitch.showMenuIcon.rawValue)
+        if (status.button?.image != nil) != showIcon {
+            status.button?.image = showIcon ? StudioBrand.menuIcon : nil
+        }
         let n = snapshot.running
         let w = snapshot.waiting
         let e = snapshot.count(.failure)
@@ -295,13 +299,16 @@ private final class DetailPanel: StudioPanel {
         var value = "\(n) 工作中 · \(w) 待确认 · \(e) 异常"
         switch settings.menuReadout {
         case .tasks:
-            reading = n > 0 ? " \(n)" : ""
+            reading = n > 0 || !showIcon ? " \(n)" : ""
         case .speed(let platform):
-            let speed = Display.speed(snapshot.shownRate(platform)) + " tok/s"
-            reading = " " + (platform.map { $0.badge + " " } ?? "") + speed
+            let number = Display.speed(snapshot.shownRate(platform))
+            let speed = number + " tok/s"
+            let showUnit = prefs.bool(forKey: SettingSwitch.showSpeedUnit.rawValue)
+            reading = " " + (platform.map { $0.badge + " " } ?? "") + (showUnit ? speed : number)
             value = (platform?.displayName ?? "全部客户端") + " " + speed + " · " + value
         }
-        let title = reminder + reading + (w > 0 ? " ?\(w)" : "") + (e > 0 ? " !\(e)" : "")
+        let label = reminder + reading + (w > 0 ? " ?\(w)" : "") + (e > 0 ? " !\(e)" : "")
+        let title = showIcon ? label : label.trimmingCharacters(in: .whitespaces)
         if status.button?.title != title { status.button?.title = title }
         if let version = updates.availableVersion { value += " · 可更新至 \(version)" }
         let toolTip = StudioBrand.title + "　" + value
@@ -560,6 +567,11 @@ private final class DetailPanel: StudioPanel {
         for reading in MenuReadout.choices(selection.plan) {
             item(reading.title, reading, on: settings.menuReadout == reading, in: readouts)
         }
+        readouts.addItem(.separator())
+        item("显示锚图标", "menuIcon", on: settings.flag(.showMenuIcon).wrappedValue, in: readouts)
+        if case .speed = settings.menuReadout {
+            item("显示速度单位 tok/s", "speedUnit", on: settings.flag(.showSpeedUnit).wrappedValue, in: readouts)
+        }
         item("设置…", "settings", ",")
         item(updates.menuTitle, "update")
         if !updates.canCheck { menu.items.last?.action = nil }
@@ -627,6 +639,8 @@ private final class DetailPanel: StudioPanel {
             NSApp.terminate(nil)
             return
         case "pinned": settings.flag(.pinned).wrappedValue.toggle()
+        case "menuIcon": settings.flag(.showMenuIcon).wrappedValue.toggle()
+        case "speedUnit": settings.flag(.showSpeedUnit).wrappedValue.toggle()
         case "locked": settings.flag(.locked).wrappedValue.toggle()
         default: return
         }

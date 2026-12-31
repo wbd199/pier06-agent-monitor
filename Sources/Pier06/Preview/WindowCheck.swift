@@ -67,7 +67,8 @@ extension Desktop {
         check(layout.size.width == layout.room.width, "没有外侧读数占位")
         func verifyReadouts() {
             let layout = scene.layout
-            check(view.subviews.filter { $0.frame.size == layout.size }.count == 2, "仅背景和动画覆盖全岛")
+            let fullSize = view.subviews.filter { $0.frame.size == layout.size }
+            check(fullSize.count == 2 && fullSize.allSatisfy(\.wantsUpdateLayer), "仅背景和动画整窗提交位图")
             check(view.subviews.contains { $0.frame == layout.wall.inset(-2).integral }, "独立墙屏位置")
             check(view.subviews.contains { $0.frame == layout.dock.inset(-3).integral }, "独立栈桥读数位置")
             let original = scene.hover
@@ -99,8 +100,9 @@ extension Desktop {
         func options(_ root: NSMenu, _ name: String, _ titles: [String], selected: String) -> NSMenu {
             menuNeedsUpdate(root)
             let group = root.item(withTitle: name)?.submenu ?? NSMenu()
-            check(group.items.map(\.title) == titles, "菜单选项 " + name)
-            check(group.items.filter { $0.state == .on }.map(\.title) == [selected], "菜单勾选 " + selected)
+            let choices = group.items.prefix { !$0.isSeparatorItem }
+            check(choices.map(\.title) == titles, "菜单选项 " + name)
+            check(choices.filter { $0.state == .on }.map(\.title) == [selected], "菜单勾选 " + selected)
             return group
         }
         let widths = StudioSettings.widths.map { "\($0) pt" }
@@ -111,13 +113,30 @@ extension Desktop {
         check(status.button?.title == " 48 tok/s ?1", "菜单栏合计显示总速度和待确认数")
         choices.performActionForItem(at: 2)
         check(settings.menuReadout == .speed(.codex) && status.button?.title == " G 32 tok/s ?1"
-              && status.button?.toolTip?.contains("Codex") == true, "猫头菜单选择单个客户端")
+              && status.button?.toolTip?.contains("Codex") == true, "菜单栏选择单个客户端")
         _ = options(context, "菜单栏显示", readings, selected: readings[2])
         selection.plan.enabled.remove(.codex)
         check(settings.menuReadout == .speed(nil), "断开所选客户端时显示总速度")
         selection.plan.enabled.insert(.codex)
         settings.menuReadout = .speed(.antigravity)
         check(status.button?.title == " A 16 tok/s ?1", "设置切换为 Antigravity 实时速度")
+        let speedMenu = options(context, "菜单栏显示", readings, selected: readings[3])
+        check(status.button?.image?.isTemplate == true, "默认使用模板锚图标")
+        for command in ["menuIcon", "speedUnit"] {
+            guard let index = speedMenu.items.firstIndex(where: { $0.representedObject as? String == command }) else {
+                check(false, "缺少菜单栏开关 " + command)
+                return
+            }
+            check(speedMenu.items[index].state == .on, "默认勾选 " + command)
+            speedMenu.performActionForItem(at: index)
+        }
+        check(status.button?.image == nil && status.button?.title == "A 16 ?1"
+              && status.button?.toolTip?.contains("16 tok/s") == true, "隐藏锚和单位时保留完整提示")
+        settings.menuReadout = .speed(nil)
+        check(status.button?.title == "48 ?1", "只显示合计数字和提醒")
+        click("menuIcon")
+        check(status.button?.image != nil && status.button?.title == " 48 ?1", "独立恢复图标")
+        click("speedUnit")
         settings.menuReadout = .tasks
         check(status.button?.title == taskTitle, "恢复任务数")
         func contextClick(_ command: String) {
@@ -367,9 +386,9 @@ extension Desktop {
         context.delegate?.menuWillOpen?(context)
         check(inFront(peer, of: island), "刷新菜单和打开右键菜单不前移")
         menu.delegate?.menuWillOpen?(menu)
-        check(inFront(island, of: peer) && island.level == .normal, "打开猫头菜单时前移但不置顶")
+        check(inFront(island, of: peer) && island.level == .normal, "打开菜单栏菜单时前移但不置顶")
         peer.orderFrontRegardless()
-        check(inFront(peer, of: island), "打开猫头菜单后仍可被覆盖")
+        check(inFront(peer, of: island), "打开菜单栏菜单后仍可被覆盖")
         click("front")
         check(inFront(island, of: peer) && island.level == .normal, "菜单前移不置顶")
         click("pinned")
@@ -390,7 +409,9 @@ extension Desktop {
             scene.options.concealed && directory.concealed
                 && !directory.title(scene.actors[0].agent).contains("收藏"), "隐藏标题")
         settings.flag(.hiddenNames).wrappedValue.toggle()
-        options(context, "工作室大小", widths, selected: "624 pt").performActionForItem(at: 0)
+        settings.width = 960
+        verifyReadouts()
+        options(context, "工作室大小", widths, selected: "960 pt").performActionForItem(at: 0)
         _ = options(menu, "工作室大小", widths, selected: "480 pt")
         check(scene.layout.room.width == 480 && view.bounds.size == scene.layout.size, "缩放")
         verifyReadouts()
@@ -549,6 +570,9 @@ extension Desktop {
                         click("settings")
                         check(self.settingsPanel?.page == .models && self.settingsPanel?.isVisible == true, "重开记住页面")
                         self.settingsPanel?.close()
+                        self.view.receive(Snapshot(), at: scene.now)
+                        click("menuIcon")
+                        check(self.status.button?.image == nil && self.status.button?.title == "0", "空闲时保留菜单入口")
                         print("OK · 窗口、角色、大小与图钉快捷菜单、系统外观、六页设置、额度、今日用量、独立开关、成员详情、接入、偏好保存")
                         NSApp.terminate(nil)
                         return

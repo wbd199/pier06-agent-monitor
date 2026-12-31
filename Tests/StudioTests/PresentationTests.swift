@@ -342,7 +342,9 @@ final class PresentationTests: XCTestCase {
         let art = try Artwork()
         XCTAssertEqual(art.background.width, 1536)
         XCTAssertEqual(art.background.height, 1024)
-        XCTAssertEqual(art.originals.count, 6)
+        XCTAssertEqual(art.pearlPortraits.count, 4)
+        XCTAssertEqual(art.irisCoffee.width, 116)
+        XCTAssertEqual(art.irisCoffee.height, 154)
         XCTAssertEqual(art.screens.count, 6)
         for sheet in [art[.pearl].seated, art[.iris].seated, art[.pearl].moving, art[.iris].moving] {
             XCTAssertEqual(sheet.count, 12)

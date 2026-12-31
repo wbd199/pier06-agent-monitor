@@ -481,6 +481,25 @@ final class ConnectionTests: XCTestCase {
         XCTAssertEqual(returned.metrics.output, 20)
     }
 
+    func testBuddyUsageArrivingAfterTextAndToolCallsKeepsRequestStart() throws {
+        for (platform, folder) in [(Platform.workBuddy, ".workbuddy"), (.codeBuddy, ".codebuddy")] {
+            try write(folder + "/projects/demo/turn.jsonl", """
+                {"type":"message","role":"user","timestamp":\(t-6000)}
+                {"type":"message","role":"assistant","timestamp":\(t-40),"providerData":{"messageId":"reply"}}
+                {"type":"function_call","timestamp":\(t-20),"callId":"one","providerData":{"messageId":"reply"}}
+                {"type":"function_call","timestamp":\(t),"callId":"two","providerData":{"messageId":"reply","usage":{"outputTokens":240}}}
+                """)
+            let reader = Reader(home: home, plan: localPlan(platform))
+            let batch = reader.snapshot(at: now)
+            XCTAssertEqual(batch.agents.first?.action, "调用工具")
+            XCTAssertEqual(batch.metrics.output, 240)
+            XCTAssertEqual(batch.metrics.speeds[platform]?.value, 40)
+            let next = reader.snapshot(at: now.addingTimeInterval(3), rediscover: true)
+            XCTAssertEqual(next.metrics.output, 240)
+            XCTAssertNil(next.metrics.speeds[platform])
+        }
+    }
+
     func testCodeBuddyOutOfRangeTimingDoesNotDiscardTokens() throws {
         try write(".codebuddy/projects/project/s.jsonl", """
             {"type":"message","timestamp":\(t-1000),"role":"assistant","providerData":{"messageId":"m","isPartialAborted":true,"usage":{"outputTokens":800}}}
@@ -507,11 +526,13 @@ final class ConnectionTests: XCTestCase {
             {"schemaVersion":2,"type":"canonical_item","timestamp":"\(iso)","payload":{"item":{"kind":"tool-output","callId":"stale"}}}
             """)
         try write(root + ".hidden/" + file, row.replacingOccurrences(of: "\"r\"", with: "\"hidden\""))
+        try write(root + "other/Projects/app/sessions/s/thread-events.jsonl",
+                  row.replacingOccurrences(of: "\"r\"", with: "\"other\""))
         try write(root + "account/projects/other/sessions/other/thread-events.jsonl", """
             {"schemaVersion":2,"type":"canonical_item","timestamp":"bad","payload":{"item":{"finishedAt":"\(iso)","kind":"usage","llmId":"bad","usageSource":"provider","usage":{"output_tokens":100}}}}
             """)
         var plan = localPlan(.qwen)
-        for path in [root, root + "account/projects"] {
+        for path in [root, root + "account/projects", root + "other/Projects"] {
             plan.locations[.qwen] = home.appendingPathComponent(path).path
             let snap = Reader(home: home, plan: plan).snapshot(at: now)
             XCTAssertEqual(snap.metrics.output, 11)

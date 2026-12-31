@@ -44,33 +44,16 @@ enum ArtError: LocalizedError {
     }
 }
 
-/// Validate every pair in the bundle, then crop only when that character first appears.
-final class CharacterKit {
-    private let desk: CGImage
-    private let walk: CGImage
-    private let layout: SpriteLayout
-    private(set) lazy var seated = layout.desk.map { desk.cropping(to: $0)! }
-    private(set) lazy var moving = layout.walk.map { walk.cropping(to: $0)! }
-
-    init(_ layout: SpriteLayout) throws {
-        self.layout = layout
-        desk = try Artwork.image(layout.name + "Desk", width: 1448, height: 1086)
-        walk = try Artwork.image(layout.name + "Walk", width: 1448, height: 1086)
-        let canvas = CGRect(0, 0, 1448, 1086)
-        guard layout.desk.count == 12, layout.walk.count == 12,
-              (layout.desk + layout.walk).allSatisfy({ !$0.isEmpty && canvas.contains($0) })
-        else { throw ArtError.missing(layout.name) }
-    }
-}
-
 final class Artwork {
     let background: CGImage
     let pierWater: PierWater
     let pearlPins: PearlAccessory.PinCache
-    let original: CGImage
+    let props: DeskProps
+    let pearlPortraits: [Texture]
+    let irisCoffee: CGImage
     private let characters: [Role: CharacterKit]
-    private(set) var originals: [Texture] = []
     var screens: [Texture] = []
+    private(set) var cups: [CGPoint] = []
     var foreground: [Texture] = []
     var meetingTop: Texture!
     var armchair: Texture!
@@ -95,7 +78,7 @@ final class Artwork {
         return nil
     }()
 
-    static func image(_ name: String, width: Int, height: Int) throws -> CGImage {
+    static func image(_ name: String, width: Int, height: Int, thumbnail: Int? = nil) throws -> CGImage {
         let file: URL
         if Bundle.main.bundleURL.pathExtension == "app" {
             guard Bundle.main.bundleIdentifier == StudioBrand.bundleIdentifier,
@@ -107,23 +90,32 @@ final class Artwork {
             guard let local = sourceArtwork else { throw ArtError.missing(name) }
             file = local.appendingPathComponent("\(name).png")
         }
-        guard let png = CGImageSourceCreateWithURL(file as CFURL, nil),
-            let image = CGImageSourceCreateImageAtIndex(png, 0, nil), image.width == width, image.height == height
+        guard let png = CGImageSourceCreateWithURL(file as CFURL, nil) else { throw ArtError.missing(name) }
+        let image: CGImage?
+        if let thumbnail {
+            let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                             kCGImageSourceThumbnailMaxPixelSize: thumbnail]
+            image = CGImageSourceCreateThumbnailAtIndex(png, 0, options as CFDictionary)
+        } else {
+            image = CGImageSourceCreateImageAtIndex(png, 0, nil)
+        }
+        guard let image, image.width == width, image.height == height
         else { throw ArtError.missing(name) }
         return image
     }
 
     init() throws {
         let reference = try Self.image("Reference", width: 1536, height: 1024)
-        original = reference
+        pearlPortraits = try Self.loadPearlPortraits()
+        irisCoffee = Self.irisWithMug(from: reference)
         background = try Self.dayScene(reference)
         pierWater = try PierWater(background: background)
         pearlPins = PearlAccessory.PinCache()
+        props = try DeskProps()
         characters = try Dictionary(uniqueKeysWithValues: Role.allCases.map { role in
             (role, try CharacterKit(.layout(for: role)))
         })
         prepareFurniture()
-        try preparePoses(reference)
     }
 
     private static func dayScene(_ reference: CGImage) throws -> CGImage {
@@ -176,9 +168,10 @@ final class Artwork {
         background = lighting.render(daylight.background)
         pierWater = daylight.pierWater
         pearlPins = daylight.pearlPins
-        original = daylight.original
+        props = daylight.props
+        pearlPortraits = daylight.pearlPortraits
+        irisCoffee = daylight.irisCoffee
         characters = daylight.characters
-        originals = daylight.originals
         prepareFurniture()
     }
 
@@ -196,6 +189,7 @@ final class Artwork {
             let x = CGFloat(laptop)
             let cupX = CGFloat(mug)
             let cupY = CGFloat(front ? 535 : 385) + offset
+            cups.append(CGPoint(x: cupX + 12, y: cupY + 17))
             // 将杯子、屏幕和键盘前沿单独置于双手之前。
             let screenMask = CGMutablePath()
             screenMask.addRoundedRect(
@@ -203,17 +197,16 @@ final class Artwork {
             screenMask.addRoundedRect(in: CGRect(cupX, cupY, 24, 35), cornerWidth: 8, cornerHeight: 8)
             screenMask.addRoundedRect(in: CGRect(cupX - 6, cupY + 10, 9, 13), cornerWidth: 4, cornerHeight: 4)
             screenMask.addRoundedRect(in: CGRect(x - 27, anchor.y + (front ? 0 : 3), 43, 7), cornerWidth: 2, cornerHeight: 2)
-            screens.append(Self.clipped(desk, to: screenMask))
+            screens.append(desk.clipped(to: screenMask))
             let mask = CGMutablePath()
             mask.addRoundedRect(in: CGRect(anchor.x - 32, base, 74, 72), cornerWidth: 20, cornerHeight: 20)
             mask.addRoundedRect(in: CGRect(anchor.x - 78, anchor.y - 17, 157, 42), cornerWidth: 8, cornerHeight: 8)
             mask.addRect(CGRect(anchor.x - 78, anchor.y + 16, 155, lower - anchor.y - 16))
             mask.addPath(screenMask)
-            foreground.append(Self.clipped(desk, to: mask))
+            foreground.append(desk.clipped(to: mask))
         }
         func overlay(_ rect: CGRect, _ points: [CGFloat]) -> Texture {
-            let coords = stride(from: 0, to: points.count, by: 2).map { CGPoint(x: points[$0], y: points[$0 + 1]) }
-            return Self.clipped(Texture(background, rect), to: path(coords))
+            Texture(background, rect, outline: points)
         }
         meetingTop = overlay(
             CGRect(197, 293, 142, 121),
@@ -264,61 +257,28 @@ final class Artwork {
         ]
     }
 
-    private func preparePoses(_ reference: CGImage) throws {
-        // 工位特写保留原图分辨率，绘制时再缩放到原有工位尺寸，和键盘、桌面遮挡对齐。
-        let portraits = try Self.image("PearlPoses", width: 1358, height: 1159)
-        func pearl(_ crop: CGRect, width: Int, height: Int) -> Texture {
-            let image = Texture(portraits, crop).image
-            return Texture(image: image, rect: CGRect(x: 0, y: 0, width: width, height: height))
-        }
+    subscript(_ role: Role) -> CharacterKit { characters[role]! }
+}
 
-        // Gemini 仍使用工作室原画里的两个姿态。
-        func pose(_ rect: CGRect, _ points: [CGFloat]) -> Texture {
-            let p = stride(from: 0, to: points.count, by: 2).map { CGPoint(x: points[$0], y: points[$0 + 1]) }
-            return Self.clipped(Texture(reference, rect), to: path(p))
-        }
-        originals = [
-            pearl(CGRect(48, 37, 577, 498), width: 173, height: 144),
-            pearl(CGRect(727, 36, 582, 501), width: 173, height: 144),
-            pearl(CGRect(47, 617, 586, 503), width: 174, height: 147),
-            pearl(CGRect(769, 644, 541, 440), width: 145, height: 125),
-            pose(
-                CGRect(892, 470, 130, 113),
-                [
-                    893, 576, 895, 560, 907, 547, 904, 536, 908, 530, 901, 523, 901, 512, 910, 501, 914, 501, 913,
-                    482, 928, 486, 937, 492, 943, 488, 945, 477, 956, 471, 966, 470, 975, 476, 978, 485, 989, 488,
-                    1006, 482, 1006, 503, 1014, 508, 1021, 523, 1017, 535, 990, 537, 983, 579, 968, 582, 952, 578,
-                    926, 580, 907, 580,
-                ]),
-            pose(
-                CGRect(1233, 272, 116, 154),
-                [
-                    1246, 296, 1245, 281, 1263, 288, 1270, 294, 1274, 291, 1276, 281, 1286, 272, 1299, 275, 1303,
-                    285, 1311, 291, 1328, 282, 1329, 305, 1343, 311, 1346, 324, 1343, 329, 1349, 343, 1342, 348,
-                    1346, 358, 1343, 371, 1338, 378, 1341, 396, 1336, 410, 1320, 418, 1300, 418, 1297, 425, 1271,
-                    425, 1267, 416, 1251, 411, 1253, 400, 1236, 393, 1234, 376, 1238, 365, 1233, 356, 1238, 346,
-                    1234, 338, 1238, 330, 1236, 318, 1241, 306, 1248, 302,
-                ]),
-        ]
+extension Texture {
+    init(_ source: CGImage, _ rect: CGRect, outline: [CGFloat]) {
+        let points = stride(from: 0, to: outline.count, by: 2).map { CGPoint(x: outline[$0], y: outline[$0 + 1]) }
+        self = Texture(source, rect).clipped(to: path(points))
     }
 
-    private static func clipped(_ source: Texture, to mask: CGPath) -> Texture {
-        let r = source.rect
+    fileprivate func clipped(to mask: CGPath) -> Texture {
+        let r = rect
         let png = bitmap(width: Int(r.width), height: Int(r.height)) {
             scope { ctx in
                 ctx.translateBy(x: -r.minX, y: -r.minY)
                 ctx.addPath(mask)
                 ctx.clip()
-                source.draw()
+                draw()
             }
         }.cgImage!
         return Texture(image: png, rect: r)
     }
 
-    subscript(_ role: Role) -> CharacterKit { characters[role]! }
-}
-
-extension Texture {
     init(image: CGImage, rect: CGRect) {
         self.image = image
         self.rect = rect

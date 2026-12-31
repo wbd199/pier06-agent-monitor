@@ -5,6 +5,16 @@ enum StudioBrand {
     static let bundleIdentifier = "local.pier06.studio"
     static let name = "Pier 06"
     static let title = name + " · 六号码头"
+
+    @MainActor static let menuIcon: NSImage = {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { box in
+            drawAnchor(x: box.midX, y: box.midY, metal: 0, eye: nil)
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = title
+        return image
+    }()
 }
 
 enum MenuReadout: Hashable {

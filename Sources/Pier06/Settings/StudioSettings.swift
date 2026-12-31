@@ -4,6 +4,7 @@ import SwiftUI
 
 enum SettingSwitch: String {
     case pinned, locked, hiddenNames, still, showTotal, showSources, showAverage, showToday
+    case showMenuIcon, showSpeedUnit
 }
 
 /// 菜单快捷操作和设置控件共用已有偏好。只有用户操作才写入，打开页面不迁移配置。
@@ -26,18 +27,19 @@ enum SettingSwitch: String {
         self.daylight = daylight ?? Daylight(prefs)
         let saved = prefs.string(forKey: "menuReadout")
         menuReadout = MenuReadout.choices(ConnectionPlan.load(prefs)).first { $0.key == saved } ?? .tasks
-        prefs.register(defaults: ["width": 624, "showTotal": true, "showSources": true, "showAverage": true, "showToday": true])
+        prefs.register(defaults: ["width": 624, "showTotal": true, "showSources": true, "showAverage": true,
+                                  "showToday": true, "showMenuIcon": true, "showSpeedUnit": true])
     }
 
-    private func commit(_ key: String, _ value: Any) {
+    private func commit(_ key: String, _ value: Any, menuOnly: Bool = false) {
         objectWillChange.send()
         prefs.set(value, forKey: key)
-        onChange?()
+        if menuOnly { onMenuReadoutChange?() } else { onChange?() }
     }
 
     func flag(_ key: SettingSwitch) -> Binding<Bool> {
         Binding(get: { self.prefs.bool(forKey: key.rawValue) },
-                set: { self.commit(key.rawValue, $0) })
+                set: { self.commit(key.rawValue, $0, menuOnly: key == .showMenuIcon || key == .showSpeedUnit) })
     }
 
     var width: Int {

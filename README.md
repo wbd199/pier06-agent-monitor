@@ -33,11 +33,11 @@ PIER06_APP="/Applications/Pier 06.app" ./Scripts/package.sh &&
 
 [下载 macOS 通用版 ZIP](https://github.com/wbd199/pier06-agent-monitor/releases/latest/download/Pier06-macOS.zip) · [全部版本与校验文件](https://github.com/wbd199/pier06-agent-monitor/releases)
 
-解压后将 `Pier 06.app` 拖到「应用程序」并打开。默认每 6 小时检查一次更新。菜单栏猫头旁出现 ↑ 时，点开菜单选择「查看更新」，确认后才会下载。也可以右键工作室选择「检查更新…」，或在「设置 → 软件更新」关闭自动检查。
+解压后将 `Pier 06.app` 拖到「应用程序」并打开。默认每 6 小时检查一次更新。菜单栏出现 ↑ 时，点开菜单选择「查看更新」，确认后才会下载。也可以右键工作室选择「检查更新…」，或在「设置 → 软件更新」关闭自动检查。
 
 ## 首次使用
 
-点击菜单栏的猫头图标打开「设置」。默认开启 Codex 和 Antigravity，显示全部模型。一个主会话对应一名成员。
+点击菜单栏的锚图标或读数，选择「设置」。默认开启 Codex 和 Antigravity，显示全部模型。一个主会话对应一名成员。
 
 - 在「客户端」勾选其他来源，如 Gemini CLI 或 OpenCode。
 - 在「模型与角色」筛选要显示的模型。

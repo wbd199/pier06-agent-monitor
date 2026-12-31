@@ -53,7 +53,7 @@ final class AppUpdates: NSObject, ObservableObject, SPUStandardUserDriverDelegat
         controller?.checkForUpdates(nil)
     }
 
-    // 后台检查只在猫头图标旁提醒。用户点击菜单后，再由原生更新窗口接管。
+    // 后台检查只在菜单栏提醒。用户点击菜单后，再由原生更新窗口接管。
     var supportsGentleScheduledUpdateReminders: Bool { true }
 
     func standardUserDriverShouldHandleShowingScheduledUpdate(

@@ -18,6 +18,30 @@ private final class Canvas: NSView {
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    // 整窗图层直接提交屏幕分辨率的位图，避免大画布逐帧绘制时长期占用图形缓冲区。
+    override var wantsUpdateLayer: Bool { part == .background || part == .animation }
+
+    override func updateLayer() {
+        guard !bounds.isEmpty, let layer else { return }
+        let scale = window?.backingScaleFactor ?? layer.contentsScale
+        guard let space = window?.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB),
+              let context = canvasBitmap(width: Int(bounds.width * scale), height: Int(bounds.height * scale), space: space)
+        else { return }
+        context.translateBy(x: 0, y: CGFloat(context.height))
+        context.scaleBy(x: scale, y: -scale)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+        render()
+        NSGraphicsContext.restoreGraphicsState()
+        layer.contents = context.makeImage()
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        if wantsUpdateLayer { needsDisplay = true }
+    }
+
     func fit(_ rect: CGRect) {
         guard frame != rect else { return }
         frame = rect
@@ -25,6 +49,10 @@ private final class Canvas: NSView {
         needsDisplay = true
     }
     override func draw(_ dirtyRect: NSRect) {
+        render()
+    }
+
+    private func render() {
         switch part {
         case .background: paint(scene.art.background, in: scene.layout.room)
         case .tags: scene.drawTags()
@@ -273,7 +301,13 @@ final class StudioView: NSView {
         if visible { repaint(background: true) } else { syncBoards() }
         guard shouldAnimate else { return }
         lastUptime = ProcessInfo.processInfo.systemUptime
-        let interval = ProcessInfo.processInfo.isLowPowerModeEnabled ? 0.2 : 0.1
+        updateFrameRate()
+    }
+
+    private func updateFrameRate() {
+        let interval = scene.fastMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled ? 0.1 : 0.2
+        guard tickTimer?.timeInterval != interval else { return }
+        tickTimer?.invalidate()
         let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             // 计时器只注册在主运行循环，同步更新当前帧，避免排队绘制旧帧。
             MainActor.assumeIsolated { self?.animateFrame() }
@@ -288,6 +322,7 @@ final class StudioView: NSView {
         if scene.advance(min(0.35, max(0, now - lastUptime))) { updateReadouts() }
         lastUptime = now
         animation.needsDisplay = true
+        updateFrameRate()
     }
 
     override func updateTrackingAreas() {

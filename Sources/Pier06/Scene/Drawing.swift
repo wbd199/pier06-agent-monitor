@@ -140,6 +140,13 @@ func text(
         in: box, withAttributes: [.font: font, .foregroundColor: color(ink), .paragraphStyle: style])
 }
 
+// 窗口画布与其缓存共用预乘 BGRA 和屏幕色彩空间，避免合成时逐像素转换。
+func canvasBitmap(width: Int, height: Int, space: CGColorSpace) -> CGContext? {
+    let format = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
+    return CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                     bytesPerRow: 0, space: space, bitmapInfo: format)
+}
+
 // AppKit 与离屏预览都用左上角作原点，尺寸按逻辑点指定。
 func bitmap(width: Int, height: Int, scale: CGFloat = 1, draw: () -> Void) -> NSBitmapImageRep {
     let rep = NSBitmapImageRep(
@@ -192,4 +199,20 @@ func ripple(_ ctx: CGContext, x: Double, y: Double, radius: Double, height: Doub
     ctx.addQuadCurve(to: start, control: CGPoint(x: x + 0.1 * radius, y: y + height))
     ctx.setFillColor(color(ink, alpha).cgColor)
     ctx.fillPath()
+}
+
+func drawAnchor(x: CGFloat, y: CGFloat, metal: Ink, eye: Ink? = 0xffda8c) {
+    scope { ctx in
+        ctx.setStrokeColor(color(metal).cgColor)
+        ctx.setLineWidth(1.7)
+        ctx.strokeEllipse(in: CGRect(x - 2.15, y - 7.15, 4.3, 4.3))
+    }
+    if let eye { ellipse(CGRect(x - 1.3, y - 6.3, 2.6, 2.6), eye) }
+    stroke(CGPoint(x: x, y: y - 2), CGPoint(x: x, y: y + 7), ink: metal, weight: 2)
+    stroke(CGPoint(x: x - 4, y: y), CGPoint(x: x + 4, y: y), ink: metal, weight: 1.8)
+    for sign: CGFloat in [-1, 1] {
+        let tip = CGPoint(x: x + sign * 6, y: y + 3)
+        stroke(CGPoint(x: x, y: y + 7), tip, ink: metal, weight: 2)
+        stroke(CGPoint(x: tip.x, y: y + 2), CGPoint(x: tip.x, y: y + 4), ink: metal, weight: 2)
+    }
 }

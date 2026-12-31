@@ -11,9 +11,13 @@ final class Studio {
     }
     private var litScene: Artwork?
     private var deskImages = DeskImages()
+    private var windowWaves = WaterStrip()
+    private var pierWaves = WaterStrip()
 
     func releaseDrawingCaches() {
         deskImages = DeskImages()
+        windowWaves = WaterStrip()
+        pierWaves = WaterStrip()
         daylight.pierWater.clearCache()
         litScene = nil
     }
@@ -205,6 +209,14 @@ final class Studio {
         return !Calendar.current.isDate(date, inSameDayAs: previous)
             || (showsResets && visibleLimits.contains { $0.valid(at: previous) != $0.valid(at: date) })
     }
+    // 走动和短动作需要更密的帧。所有动作仍按实际经过的时间推进。
+    var fastMotion: Bool {
+        choreography.changingShift || actors.contains { actor in
+            actor.movement.isWalking || actor.activeGesture != nil
+                || (actor.agent.phase == .done && actor.clock - actor.movement.phaseBegan < 4)
+        }
+    }
+
     /// 返回本帧是否还需要刷新读数层，包括静止指针下移动的员工浮框。
     @discardableResult
     func advance(_ delta: Double) -> Bool {
@@ -460,23 +472,15 @@ final class Studio {
         return Tooltip(box: box, content: content)
     }
 
-    // 屏幕绘制时把大量小波纹先画入两条窄位图，避免每条带遮罩的曲线单独交给合成器。
-    private func waterStrip(_ bounds: CGRect, draw: () -> Void) {
-        let ctx = NSGraphicsContext.pen
-        let pixels = ctx.convertToDeviceSpace(bounds).integral
-        let rect = ctx.convertToUserSpace(pixels)
-        let result = bitmap(width: Int(pixels.width), height: Int(pixels.height), scale: pixels.width / rect.width) {
-            NSGraphicsContext.pen.translateBy(x: -rect.minX, y: -rect.minY)
-            draw()
-        }
-        if let image = result.cgImage { paint(image, in: rect, quality: .none) }
-    }
-
     private func ambience(compositeWater: Bool) {
         let t = choreography.seconds
         if compositeWater {
-            waterStrip(windowSea.bounds) { windowSea.draw(at: t, lighting: lighting) }
-            waterStrip(PierWater.bounds) { art.pierWater.draw(at: t, lighting: lighting, composite: true) }
+            windowWaves.paintFrame(windowSea.bounds, at: t, lighting: lighting) {
+                windowSea.draw(at: t, lighting: lighting)
+            }
+            pierWaves.paintFrame(PierWater.bounds, at: t, lighting: lighting) {
+                art.pierWater.draw(at: t, lighting: lighting, composite: true)
+            }
         } else {
             windowSea.draw(at: t, lighting: lighting)
             art.pierWater.draw(at: t, lighting: lighting)

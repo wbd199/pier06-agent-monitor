@@ -120,7 +120,9 @@ final class LightingTests: XCTestCase {
         let night = scene.art
         scene.advanceClock(late.addingTimeInterval(4 * 3600))
         XCTAssertTrue(scene.art === night)
-        XCTAssertTrue(night.original === day.original)
+        XCTAssertTrue(night.irisCoffee === day.irisCoffee)
+        XCTAssertTrue(night.pearlPortraits[0].image === day.pearlPortraits[0].image)
+        XCTAssertTrue(night.props.cup === day.props.cup)
         XCTAssertEqual(night.foreground.count, day.foreground.count)
         scene.advanceClock(Sample().date)
         XCTAssertTrue(scene.art === day)

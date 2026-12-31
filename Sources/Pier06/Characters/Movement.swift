@@ -88,6 +88,7 @@ struct Movement {
     var nextBreak: Double
     var trips = 0
     var phaseBegan: Double
+    var deskGesture: DeskGesture?
     var stridePhase: CGFloat = 0
     private(set) var shiftSeat: Int?
     var chairBlend: CGFloat {
@@ -114,6 +115,7 @@ struct Movement {
     }
 
     mutating func head(to destination: Place, at time: Double, immediate: Bool = false) {
+        deskGesture = nil
         shiftSeat = nil
         if immediate {
             place = destination
@@ -598,6 +600,16 @@ final class Choreography {
             }
         }
         previous = Dictionary(uniqueKeysWithValues: members.map { ($0.id, $0.phase) })
+        for id in seating.seats.compactMap({ $0 }) {
+            guard let movement = visitors[id] else { continue }
+            guard !reduced, previous[id] == .busy, !movement.isWalking, movement.place.seat != nil else {
+                if movement.deskGesture != nil { visitors[id]?.deskGesture = nil }
+                continue
+            }
+            if let current = movement.deskGesture, current.end > seconds { continue }
+            let reserved = seating.seats.compactMap { $0.flatMap { visitors[$0]?.deskGesture?.start } }
+            visitors[id]?.deskGesture = DeskGesture.next(after: movement.deskGesture, now: seconds, reserved: reserved)
+        }
     }
     private func nextZone(_ preference: Int, _ taken: Set<Place>) -> Place {
         for i in 0..<Place.leisure.count {

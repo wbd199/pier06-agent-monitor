@@ -149,7 +149,7 @@ private struct StudioPane: View {
             SettingRow(title: "始终置顶", hint: "让工作室和详情窗口保持在其他普通窗口上方。",
                        icon: "pin.fill", enabled: settings.flag(.pinned))
             Divider()
-            SettingRow(title: "点击穿透并锁定位置", hint: "点击会传给下方窗口。可从菜单栏猫头图标解除锁定。",
+            SettingRow(title: "点击穿透并锁定位置", hint: "点击会传给下方窗口。可从菜单栏解除锁定。",
                        icon: "cursorarrow.click.2", enabled: settings.flag(.locked))
         }
         SettingsGroup(title: "隐私与动画") {
@@ -208,8 +208,8 @@ private struct ReadoutPane: View {
     var body: some View {
         SettingsGroup(title: "菜单栏显示") {
             HStack(spacing: 12) {
-                Image(systemName: "cat.fill").foregroundStyle(Color.accentColor).frame(width: 25)
-                Text("猫头旁的读数").fontWeight(.semibold)
+                Image(nsImage: StudioBrand.menuIcon).foregroundStyle(Color.accentColor).frame(width: 25)
+                Text("菜单栏读数").fontWeight(.semibold)
                 Spacer()
                 Picker("菜单栏显示", selection: $settings.menuReadout) {
                     ForEach(MenuReadout.choices(sources.plan), id: \.self) { reading in
@@ -217,6 +217,13 @@ private struct ReadoutPane: View {
                     }
                 }.labelsHidden().frame(width: 244)
             }.padding(.vertical, 12)
+            Divider()
+            HStack {
+                Toggle("显示锚图标", isOn: settings.flag(.showMenuIcon))
+                Spacer()
+                Toggle("显示速度单位 tok/s", isOn: settings.flag(.showSpeedUnit))
+                    .disabled(settings.menuReadout == .tasks)
+            }.toggleStyle(.switch).padding(.vertical, 10)
         }
         VStack(alignment: .leading, spacing: 9) {
             HStack {

@@ -90,55 +90,47 @@ struct Actor {
     }
 
     private func seated(_ index: Int, _ art: Artwork, _ cache: DeskImages?) {
-        func draw(_ image: CGImage, in box: CGRect) {
-            if let cache { cache.draw(image, in: box) } else { paint(image, in: box) }
+        let pose = deskPose
+        // 扫读和短动作的连续位移会产生大量仅用一次的亚像素位置。电脑仍可复用。
+        func draw(_ image: CGImage, in box: CGRect, moving: Bool = false) {
+            if let cache, !moving { cache.draw(image, in: box) } else { paint(image, in: box) }
         }
+        let moving = pose.gesture != nil || pose.work == .reading
         let front = index >= 3
         let anchor = Stage.desks[index]
-        let x = anchor.x - (front ? 13 : 0)
-        let y = anchor.y + (front ? 5 : 0)
         let variant = outfit % 8
-        let elapsed = clock - movement.phaseBegan
-        var body = 0
-        var original: Int?
-        let tapping = agent.phase == .busy && !["思考", "查看图片", "搜索资料", "整理上下文"].contains(agent.action)
-        switch agent.phase {
-        case .waiting:
-            body = 10
-            if pearl && variant == 2 { original = 2 }
-        case .failed: body = 9
-        case .stopped: body = 4
-        case .done: body = elapsed < 2.5 ? 8 : 5
-        case .idle:
-            body = variant == 3 || salt % 2 == 0 ? 6 : 7
-            if pearl && variant == 3 { original = 3 }
-        case .unknown: body = 4
-        case .busy:
-            if tapping && pearl && variant < 3 {
-                original = variant
-            } else if role == .iris && variant == 1 && (agent.action.contains("审查") || agent.action.contains("查看"))
-            {
-                original = 4
-            } else if !tapping {
-                body = (tick / 40) % 2 == 1 ? 4 : 5
-            } else if variant == 1 {
-                body = 11
-            } else {
-                body = (tick % 62 == 10) ? 3 : (still ? 0 : [1, 0, 2, 0, 1, 2, 0, 0, 0][tick % 9])
-            }
+        let offset = deskOffset(pose)
+        let x = anchor.x - (front ? 13 : 0) + offset.x
+        let y = anchor.y + (front ? 5 : 0) + offset.y
+        let drinking = pose.gesture?.kind == .drink
+        if drinking {
+            let cup = art.cups[index]
+            rounded(CGRect(cup.x - 18, cup.y - 16, 34, 34), 6, 0xf1a55f)
+            ellipse(CGRect(cup.x - 14, cup.y + 8, 27, 9), 0x974527, 0.45)
         }
         let breathing = still ? 0.0 : sin(Double(tick) * 0.23)
         let bob = (breathing > 0.3 ? 1.0 : (breathing < -0.7 ? -1.0 : 0.0)) * (sleeping ? 1.6 : 0.9)
-        if let original {
-            let sprite = art.originals[original]
-            let dx: CGFloat = [0, -1, 0, -16, -2][original]
-            let dy: CGFloat = [3, 4, 7, 15, 5][original]
+        if let original = pose.portrait {
+            let sprite = art.pearlPortraits[original]
+            let dx: CGFloat = [0, -1, 0, -16][original]
+            let dy: CGFloat = [3, 4, 7, 15][original]
             let origin = CGPoint(x: x + dx - sprite.rect.width / 2, y: y + dy - sprite.rect.height + bob)
-            draw(sprite.image, in: CGRect(origin: origin, size: sprite.rect.size))
-            if pearl && outfit != 0 {
+            let rect = CGRect(origin: origin, size: sprite.rect.size)
+            if drinking {
+                // 白龙特写左下角也画有半只杯子。
+                scope { ctx in
+                    ctx.addRect(rect)
+                    ctx.addRect(CGRect(origin.x + 26, origin.y + 117, 26, 27))
+                    ctx.clip(using: .evenOdd)
+                    paint(sprite.image, in: rect)
+                }
+            } else {
+                draw(sprite.image, in: rect, moving: moving)
+            }
+            if outfit != 0 {
                 PearlAccessory(outfit, pins: art.pearlPins).portrait(original, in: CGRect(origin: origin, size: sprite.rect.size))
             }
-            if original <= 2 && tick % 64 == 13 && !still {
+            if original <= 2 && !still && ((12...13).contains(tick % 64) || pose.gesture?.kind == .rubEyes || pose.gesture?.kind == .stretch) {
                 // 特写以舞台尺寸定位眼睛，歪头的眼镜款沿镜片角度眨眼。
                 let eyes: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
                     (72, 88, 105, 87), (72, 88, 105.5, 87.5), (76, 91.5, 110, 82),
@@ -163,23 +155,24 @@ struct Actor {
                     }
                 }
             }
-            if tapping && original < 2 && !still {
+            if pose.tapping && original < 2 && !still {
                 tap(at: CGPoint(x: x, y: y))
             }
         } else {
+            let body = pose.body
             let h: CGFloat = sleeping ? 116 : (pearl ? 141 : 125)
             let sprite = art[role].seated[body]
             let originalNap = sleeping && (pearl || role == .iris)
             let w = originalNap ? h * 1.17 : h * CGFloat(sprite.width) / CGFloat(sprite.height)
             let r = CGRect(x - w / 2 - (sleeping ? 10 : 0), y - h + bob + 1, w, h)
-            draw(sprite, in: r)
-            if variant == 1 && body == 11 && tapping && !still { tap(at: CGPoint(x: x, y: y)) }
+            draw(sprite, in: r, moving: moving)
+            if body == 11 && pose.tapping && !still { tap(at: CGPoint(x: x, y: y)) }
             accessory(
                 art, bounds: r, variant: variant, front: true,
                 glasses: body == 0 || body == 1 || body == 2 || body == 3 || body == 11)
         }
-        if !pearl && original != nil && outfit >= 8 {
-            tierOrnament(at: CGPoint(x: x - 42, y: y - 86 + bob), size: 12)
+        if pose.work != .mouse {
+            deskHands(pose, art: art, at: CGPoint(x: x, y: y + bob), cup: art.cups[index])
         }
         // 将显示器与水杯重新叠在角色前方，键盘只遮住手腕下沿。
         let screen = art.screens[index]
@@ -188,8 +181,16 @@ struct Actor {
                 ctx.clip(to: CGRect(anchor.x - 1, anchor.y - 47, 85, 77))
                 draw(screen.image, in: screen.rect)
             }
+        } else if drinking {
+            scope { ctx in
+                ctx.clip(to: CGRect(anchor.x - 26, anchor.y - 47, 110, 77))
+                draw(screen.image, in: screen.rect)
+            }
         } else {
             draw(screen.image, in: screen.rect)
+        }
+        if pose.work == .mouse {
+            deskHands(pose, art: art, at: CGPoint(x: x, y: y), cup: art.cups[index])
         }
         if agent.phase == .busy {
             let light: CGFloat = still ? 0.85 : 0.68 + 0.22 * CGFloat(sin(Double(tick) * 0.18))
@@ -201,7 +202,7 @@ struct Actor {
     private func tap(at p: CGPoint) {
         let k = tick % 10
         guard k < 7 else { return }
-        let x = p.x + (k % 2 == 0 ? -10 : 0)
+        let x = p.x + ((k / 2).isMultiple(of: 2) ? -10 : 0)
         let y = p.y - 6 - CGFloat(k % 3) * 1.5
         ellipse(CGRect(x - 5, y - 5, 11, 9), 0xc28577)
         ellipse(CGRect(x - 4, y - 4, 9, 7), 0xffe1cf)
@@ -238,7 +239,7 @@ struct Actor {
                 y += pearl ? 7 : 0
             case .stretch: pose = cycle(6) < 4.2 ? 7 : 11
             case .treadmill:
-                pose = still ? 10 : [10, 0, 1, 2][tick % 4]
+                pose = still ? 10 : [10, 0, 1, 2][(tick / 2) % 4]
                 y -= pose % 2 == 0 ? 0 : 3
             case .fishing: pose = 9
             case .meeting(let i):
@@ -258,7 +259,7 @@ struct Actor {
             if !still && action != .fishing { y += (tick / 10) % 2 == 1 ? 1 : 0 }
         }
         let mug = role == .iris && outfit == 0 && pose == 5 && action == .coffee
-        let image = mug ? art.originals[5].image : art[role].moving[pose]
+        let image = mug ? art.irisCoffee : art[role].moving[pose]
         let w = CGFloat(image.width) / CGFloat(image.height) * height
         let rect = CGRect(x - w / 2, y - height, w, height)
         if action == .fishing {
@@ -347,7 +348,7 @@ struct Actor {
         }
     }
 
-    private var ornaments: (light: Ink, middle: Ink, dark: Ink) {
+    var ornaments: (light: Ink, middle: Ink, dark: Ink) {
         switch role {
         case .pearl: return PearlAccessory.tones(for: outfit)
         case .iris: return (0xa8bcff, 0x7375dc, 0x463586)
@@ -366,7 +367,7 @@ struct Actor {
     private var middle: Ink { ornaments.middle }
 
     private func accessory(_ art: Artwork, bounds r: CGRect, variant: Int, front: Bool, glasses: Bool) {
-        if pearl {
+        if pearl && !(variant == 2 && glasses) {
             guard outfit != 0 else { return }
             let pin = CGPoint(x: r.minX + r.width * 0.245, y: r.minY + r.height * 0.36)
             PearlAccessory(outfit, pins: art.pearlPins).draw(at: pin, scale: sleeping ? 0.93 : 1)

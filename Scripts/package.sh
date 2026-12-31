@@ -44,7 +44,7 @@ if LC_ALL=C grep -aFq -e "$PWD/" -e "$HOME/" -e '/Users/' "$app/Contents/MacOS/P
 fi
 install -m 644 Scripts/Info.plist "$app/Contents/Info.plist"
 "$binary" --preview "$resources/StudioDay.png" 1536 0 background
-for asset in Reference PearlPoses {Pearl,Iris,Claude,DeepSeek,Kimi,Qwen,GLM,Grok,MiniMax,Studio}{Desk,Walk}; do
+for asset in Reference PearlPoses DeskProps {Pearl,Iris,Claude,DeepSeek,Kimi,Qwen,GLM,Grok,MiniMax,Studio}{Desk,Walk}; do
     install -m 644 "Artwork/Runtime/$asset.png" "$resources/$asset.png"
 done
 install -m 644 LICENSE "$resources/Pier06-Code-LICENSE.txt"

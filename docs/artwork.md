@@ -7,9 +7,11 @@
 | 文件 | 用途 |
 | --- | --- |
 | [海岛原画](../Artwork/Concepts/Studio.png)、[九区布局](../Artwork/Concepts/Layout.png)、[角色原画](../Artwork/Concepts/Characters.png) | 场景视角、家具布局和角色默认造型的设计参考 |
-| [Reference.png](../Artwork/Runtime/Reference.png) | 提取家具、部分角色动作和图标细节，随应用打包 |
+| [Reference.png](../Artwork/Runtime/Reference.png) | 构建时用于合成工作室背景，运行时从中提取 Gemini 在茶水间捧杯的姿势 |
+| [AppIcon.png](../Artwork/Runtime/AppIcon.png) | 白龙与码头木牌特写，构建时生成各尺寸的应用图标。菜单栏图标沿用码头木牌上的锚 |
 | [Island.png](../Artwork/Runtime/Island.png) 和 [Joinery.png](../Artwork/Runtime/Joinery.png) | 空场景与木质桌牌、码头前梁。打包时合成为 [StudioDay.png](images/Pier06-Background.png) |
 | [PearlPoses.png](../Artwork/Runtime/PearlPoses.png) | GPT 的四个独立工位特写 |
+| [DeskProps.png](../Artwork/Runtime/DeskProps.png) | 所有角色共用的手势、鼠标和杯子。载入时缩至 192 × 128 像素，袖口随服装配色 |
 
 [打包脚本](../Scripts/package.sh)只读取 [Artwork/Runtime](../Artwork/Runtime/) 中的美术资源。构建使用现成 PNG，无需重新生成图像或下载第三方参考图。
 
@@ -43,6 +45,10 @@
 | 1 | 打字、抬左手、抬右手、眨眼 | 连续四帧侧面步行 |
 | 2 | 托腮、捧脸、戴眼罩休息、趴桌休息 | 背身操作、捧杯、阅读、伸展 |
 | 3 | 庆祝、沮丧、侧头、戴耳机 | 讲解、操作设备、跑步、站立 |
+
+[角色素材](../Sources/Pier06/Characters/CharacterArt.swift)按模型加载工位和全身图集，另外保留 GPT 的四张工位特写和 Gemini 的捧杯姿势。[工位动作](../Sources/Pier06/Characters/DeskActions.swift)根据任务状态选择姿势。喝水、伸懒腰、揉眼睛和挠头共用手势素材，屏幕始终固定在桌上。
+
+![GPT 和 Gemini 的十二种工位动作](images/Pier06-DeskActions.png)
 
 增加角色时，在 [Role 和 ModelFamily](../Sources/Pier06Core/Model/Agent.swift) 中登记映射，在 [SpriteLayout](../Sources/Pier06/Characters/SpriteLayout.swift) 中填写帧坐标，并将文件名加入[打包脚本](../Scripts/package.sh)。[角色绘制](../Sources/Pier06/Characters/Characters.swift)和[区域动作](../Sources/Pier06/Characters/Activities.swift)负责工位姿势、持物、配饰及转向。
 

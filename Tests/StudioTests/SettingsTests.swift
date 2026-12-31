@@ -36,6 +36,13 @@ import XCTest
     func testMenuReadoutPersistsAndListsOnlyEnabledClients() {
         let settings = isolatedSettings()
         XCTAssertEqual(settings.menuReadout, .tasks)
+        XCTAssertTrue(settings.flag(.showMenuIcon).wrappedValue)
+        XCTAssertTrue(settings.flag(.showSpeedUnit).wrappedValue)
+        settings.flag(.showMenuIcon).wrappedValue = false
+        settings.flag(.showSpeedUnit).wrappedValue = false
+        let restored = StudioSettings(settings.prefs)
+        XCTAssertFalse(restored.flag(.showMenuIcon).wrappedValue)
+        XCTAssertFalse(restored.flag(.showSpeedUnit).wrappedValue)
         var plan = ConnectionPlan()
         plan.enabled = [.claude, .geminiCLI]
         plan.save(settings.prefs)

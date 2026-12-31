@@ -169,18 +169,6 @@ struct ResetCard {
 
 }
 
-func drawAnchor(x: CGFloat, y: CGFloat, metal: Ink) {
-    ellipse(CGRect(x - 3, y - 8, 6, 6), metal)
-    ellipse(CGRect(x - 1.3, y - 6.3, 2.6, 2.6), 0xffda8c)
-    stroke(CGPoint(x: x, y: y - 2), CGPoint(x: x, y: y + 7), ink: metal, weight: 2)
-    stroke(CGPoint(x: x - 4, y: y), CGPoint(x: x + 4, y: y), ink: metal, weight: 1.8)
-    for sign: CGFloat in [-1, 1] {
-        let tip = CGPoint(x: x + sign * 6, y: y + 3)
-        stroke(CGPoint(x: x, y: y + 7), tip, ink: metal, weight: 2)
-        stroke(CGPoint(x: tip.x, y: y + 2), CGPoint(x: tip.x, y: y + 4), ink: metal, weight: 2)
-    }
-}
-
 func drawBoardPin(_ pin: CGRect, pinned: Bool, hot: Bool) {
     let label = pinned ? (hot ? "取消置顶" : "已置顶") : "置顶"
     let badge = pin.inset(1.5)

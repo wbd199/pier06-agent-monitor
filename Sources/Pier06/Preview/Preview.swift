@@ -204,30 +204,27 @@ func renderPreview(_ path: String, width: Int, tick: Int, scenario name: String 
 }
 
 func renderIcon(_ path: String, size: Int) throws {
-    let art = try Artwork()
-    let rep = bitmap(width: size, height: size, scale: CGFloat(size) / 1024) {
-        rounded(CGRect(94, 107, 836, 844), 189, 0x112433, 0.22)
-        rounded(CGRect(96, 96, 832, 832), 185, 0x472d36)
-        rounded(CGRect(109, 109, 806, 806), 173, 0xf4a752)
-        rounded(CGRect(121, 121, 782, 782), 162, 0xffdf93)
-        rounded(CGRect(137, 137, 750, 750), 148, 0x23657a)
-        scope { ctx in
-            ctx.addPath(
-                CGPath(roundedRect: CGRect(147, 147, 730, 730), cornerWidth: 144, cornerHeight: 144, transform: nil)
-            )
-            ctx.clip()
-            let sky = art.original.cropping(to: CGRect(647, 110, 275, 118))!
-            paint(sky, in: CGRect(-190, 135, 1470, 665))
-            rounded(CGRect(141, 704, 750, 197), 0, 0x1a4354)
-            paint(art[.pearl].seated[0], in: CGRect(123, 166, 777, 706))
-            rounded(CGRect(143, 786, 740, 95), 0, deep)
-            rounded(CGRect(143, 784, 740, 25), 0, amber)
-            rounded(CGRect(282, 663, 460, 272), 38, deep)
-            rounded(CGRect(294, 675, 436, 262), 28, 0x30606c)
-            spark(x: 512, y: 768, r: 51, ink: jade)
-            spark(x: 769, y: 311, r: 35, ink: foam)
-            spark(x: 244, y: 451, r: 22, ink: amber)
+    if let url = Bundle.main.url(forResource: "Pier06", withExtension: "icns"),
+       let icon = NSImage(contentsOf: url) {
+        let rep = bitmap(width: size, height: size) {
+            icon.draw(in: CGRect(0, 0, CGFloat(size), CGFloat(size)), from: .zero, operation: .sourceOver,
+                      fraction: 1, respectFlipped: true, hints: nil)
         }
+        try writePNG(rep, to: path)
+        return
+    }
+    let art = try Artwork.image("AppIcon", width: 1254, height: 1254)
+    let rep = bitmap(width: size, height: size, scale: CGFloat(size) / 1024) {
+        let frame = CGRect(100, 100, 824, 824)
+        let outline = CGPath(roundedRect: frame, cornerWidth: 184, cornerHeight: 184, transform: nil)
+        scope { ctx in
+            ctx.setShadow(offset: CGSize(width: 0, height: 12), blur: 22, color: color(0x0c3243, 0.26).cgColor)
+            fill(outline, 0x1d5462)
+        }
+        let ctx = NSGraphicsContext.pen
+        ctx.addPath(outline)
+        ctx.clip()
+        paint(art, in: frame)
     }
     try writePNG(rep, to: path)
 }

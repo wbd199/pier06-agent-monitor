@@ -89,7 +89,7 @@ final class CharacterSizeTests: XCTestCase {
 
     func testPearlKeepsSilverCurlInEveryPose() throws {
         let art = try Artwork()
-        let poses = art.originals.prefix(4)
+        let poses = art.pearlPortraits
         XCTAssertEqual(poses.map { Int($0.rect.width) }, [173, 173, 174, 145])
         XCTAssertEqual(poses.map { Int($0.rect.height) }, [144, 144, 147, 125])
         let sprites = art[.pearl].seated + art[.pearl].moving + poses.map(\.image)

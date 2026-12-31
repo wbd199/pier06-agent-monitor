@@ -108,9 +108,10 @@ final class LocalClients {
         guard let count = folders[source]?.count else { return }
         for i in 0..<count {
             guard let root = folders[source]?[i].root, FileStat.lstat(root)?.isDirectory == true else { continue }
+            let projects = source == .qwen && (root as NSString).lastPathComponent.lowercased() == "projects"
             for path in folders[source]?[i].scan() ?? [] {
                 let parts = path.dropFirst(root.count).split(separator: "/")
-                guard Self.valid(parts, source: source, projects: (root as NSString).lastPathComponent == "projects"),
+                guard Self.valid(parts, source: source, projects: projects),
                       let stat = FileStat(path) else { continue }
                 found.append(DiscoveredFile(path: path, stat: stat))
             }
