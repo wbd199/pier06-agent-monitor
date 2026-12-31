@@ -266,8 +266,9 @@ struct Roster: View {
     private var emptyReason: String {
         if !model.query.isEmpty { return "没有匹配的成员" }
         if model.filter == .all {
-            if model.snapshot.metrics.platforms.isEmpty { return "请在菜单栏的「接入与角色」选择客户端" }
-            return model.snapshot.feeds.values.contains(.ready) ? "暂时没有成员" : "尚未读取到会话，可在「设置 → 客户端」查看来源状态"
+            if model.snapshot.metrics.platforms.isEmpty { return "请在「设置 → 客户端」开启要查看的客户端" }
+            return model.snapshot.feeds.values.contains(where: \.readable)
+                ? "暂时没有成员" : "尚未读取到会话，可在「设置 → 客户端」查看读取状态"
         }
         switch model.filter {
         case .waiting: return "目前没有需要确认的任务"

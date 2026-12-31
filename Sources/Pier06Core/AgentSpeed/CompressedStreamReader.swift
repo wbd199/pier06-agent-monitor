@@ -6,18 +6,20 @@ import Darwin
 /// A Codex rollout is a stream. One frame can expand beyond 1 GiB. Retain only the decoder and its cursor.
 final class CompressedStreamReader {
     private let stream: OpaquePointer
-    private(set) var offset: Int64 = 0
+    private(set) var offset: Int64
     private(set) var damaged = false
     private var outputFull = false
     private var frameOpen = false
 
-    init() throws {
+    /// A fresh decoder may also resume at the beginning of an independent frame.
+    init(frameOffset: Int64 = 0) throws {
         guard let stream = ZSTD_createDStream() else { throw StoreError.access }
         guard ZSTD_isError(ZSTD_initDStream(stream)) == 0 else {
             ZSTD_freeDStream(stream)
             throw StoreError.access
         }
         self.stream = stream
+        offset = frameOffset
     }
 
     deinit { ZSTD_freeDStream(stream) }

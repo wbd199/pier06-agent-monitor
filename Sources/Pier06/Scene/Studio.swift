@@ -4,6 +4,7 @@ import Pier06Core
 /// 单一场景模型。桌牌跟工位走，人物跟动作走，码头木牌和详情读取同一份快照。
 final class Studio {
     let daylight: Artwork
+    let windowSea = WindowSea()
     private(set) var lighting: StudioLighting
     var solarDay: SolarDay? {
         didSet { if solarDay != oldValue { setTime(now) } }
@@ -39,7 +40,7 @@ final class Studio {
     private(set) var resetCard: ResetCard
     private(set) var monitorCard: MonitorCard
     private(set) var monitorPage = 0
-    private(set) var snapshotDay = Date.distantPast
+    private var snapshotDay = Date.distantPast
     private var boardSpace: CGRect?
     var previewBounds: CGRect {
         var rect = CGRect(origin: .zero, size: layout.size)
@@ -159,7 +160,7 @@ final class Studio {
         }
         if self.snapshot.metrics.platforms != snapshot.metrics.platforms { monitorPage = 0 }
         self.snapshot = snapshot
-        snapshotDay = Calendar.current.startOfDay(for: date)
+        snapshotDay = snapshot.metrics.dayStart ?? Calendar.current.startOfDay(for: date)
         focus = QuotaFocus.next(snapshot, previous: focus)
         if needsPlan {
             assignSeats()
@@ -474,10 +475,10 @@ final class Studio {
     private func ambience(compositeWater: Bool) {
         let t = choreography.seconds
         if compositeWater {
-            waterStrip(WindowSea.bounds) { WindowSea.draw(at: t, lighting: lighting) }
+            waterStrip(windowSea.bounds) { windowSea.draw(at: t, lighting: lighting) }
             waterStrip(PierWater.bounds) { art.pierWater.draw(at: t, lighting: lighting, composite: true) }
         } else {
-            WindowSea.draw(at: t, lighting: lighting)
+            windowSea.draw(at: t, lighting: lighting)
             art.pierWater.draw(at: t, lighting: lighting)
         }
         for i in 0..<7 {

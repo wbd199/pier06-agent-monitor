@@ -28,11 +28,11 @@ final class LocalClients {
     private func discover() {
         discovered = true
         var used = Set<String>()
-        for source in plan.sources where !source.platform.supportsQuotas {
+        for source in plan.sources where source.platform.storage != .indexed {
             let p = source.platform
             let url = plan.root(p, home: home)
             let custom = plan.locations[p] != nil
-            if let filename = p.database {
+            if case .database(let filename) = p.storage {
                 var files = [url.appendingPathComponent(filename)]
                 if custom {
                     var candidates = [filename]
@@ -115,7 +115,7 @@ final class LocalClients {
                 found.append(DiscoveredFile(path: path, stat: stat))
             }
         }
-        let oldest = Int64(now.timeIntervalSince1970 - 86400) * 1000
+        let oldest = Int64(now.sessionHistoryStart.timeIntervalSince1970 * 1000)
         let latest = TranscriptDiscovery.mostRecent(found).sorted { $0.stat.modifiedNs > $1.stat.modifiedNs }
         var keep = [URL: Journal]()
         for (i, file) in latest.enumerated() where i < 6 || file.stat.modifiedMs >= oldest {
@@ -264,7 +264,7 @@ private final class Journal {
             skipping = false
             fragment.removeAll()
             session = ClientSession(url: url, source: source)
-            stream = packed ? try CompressedStreamReader() : nil
+            stream = nil
             let folder = url.deletingLastPathComponent()
             if source == .kimi {
                 let root = folder.deletingLastPathComponent().deletingLastPathComponent()
@@ -289,14 +289,18 @@ private final class Journal {
         summary = metadata
         failed = false
         var cost = 0
-        if let stream {
-            let before = stream.offset
-            more = try stream.read(handle.fileDescriptor, size: stat.size, budget: budget) {
+        if packed {
+            // DeepSeek appends independent frames. Keep the JSONL fragment across
+            // appends, but retain the decoder window only while draining a frame.
+            let decoder = try stream ?? CompressedStreamReader(frameOffset: offset)
+            more = try decoder.read(handle.fileDescriptor, size: stat.size, budget: budget) {
                 cost += $0.count
                 self.lines($0, meter: meter)
             }
-            cost = max(cost, Int(stream.offset - before))
-            if stream.damaged { malformed = true }
+            cost = max(cost, Int(decoder.offset - offset))
+            offset = decoder.offset
+            stream = more ? decoder : nil
+            if decoder.damaged { malformed = true }
         } else if snapshot {
             guard stat.size <= 64 << 20 else { more = false; malformed = true; return 0 }
             if let data = try handle.read(upToCount: Int(stat.size)), !data.isEmpty {

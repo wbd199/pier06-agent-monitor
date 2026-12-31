@@ -60,7 +60,7 @@
 ## 额度与重置
 
 - **Codex** 使用客户端写入会话记录的额度周期。
-- **Antigravity** 在有任务运行或显示额度时，调用本机命令 `agy usage --json`，每 5 分钟最多查询一次，失败后延迟重试。应用先按进程 `PATH` 中的绝对路径查找命令，再尝试 `~/.local/bin`、`/opt/homebrew/bin` 和 `/usr/local/bin`。CLI 可能通过已登录的账户访问服务端。更换会话目录不会改变 CLI 的登录账户。
+- **Antigravity** 启用此来源后，当 Antigravity 应用正在运行、有活跃会话、挂钟正在显示它的额度，或打开设置中的额度页时，Pier 06 会调用本机命令 `agy usage --json`。两次查询至少间隔 5 分钟，失败后等 15 分钟重试。应用先按进程 `PATH` 中的绝对路径查找命令，再尝试 `~/.local/bin`、`/opt/homebrew/bin` 和 `/usr/local/bin`。CLI 可能通过已登录的账户访问服务端。更换会话目录不会改变 CLI 的登录账户。
 - 其他客户端可以显示速度和用量。智能模式选中不提供额度的来源时，挂钟会收起对应读数。
 
 重置时间按 Mac 本地时间显示。Antigravity 查询成功但某组额度缺失时，沿用该组上次的读数并标星。到重置时间、距上次读数满 24 小时、查询失败或退出应用时，沿用值失效。没有可用读数或重置时间时显示 `--`。
@@ -75,6 +75,6 @@
 
 ## 支持范围
 
-Codex 和 Antigravity 已在 macOS 上验证本机会话读取。其余十二个客户端使用 [Agent Speed 1.13.2 的测试数据](https://github.com/zoefix/agent-speed/tree/v1.13.2/spec/fixtures)离线验证。日志格式、目录权限或客户端升级仍可能影响实机接入。上游也说明 [WorkBuddy](https://github.com/zoefix/agent-speed/blob/v1.13.2/spec/METRICS.md#L1282-L1286) 和 [CodeBuddy Code](https://github.com/zoefix/agent-speed/blob/v1.13.2/spec/METRICS.md#L2377-L2385) 的验证主要依据程序代码和样本。
+全部 14 个客户端均使用 [Agent Speed 1.13.2 的测试数据](https://github.com/zoefix/agent-speed/tree/v1.13.2/spec/fixtures)做过[离线回放](testing.md#可选的客户端样本回放)。其中 Codex 和 Antigravity 还在 macOS 上验证了本机会话读取。日志格式、目录权限或客户端升级仍可能影响实机接入。上游也说明 [WorkBuddy](https://github.com/zoefix/agent-speed/blob/v1.13.2/spec/METRICS.md#L1282-L1286) 和 [CodeBuddy Code](https://github.com/zoefix/agent-speed/blob/v1.13.2/spec/METRICS.md#L2377-L2385) 的验证主要依据程序代码和样本。
 
 [接入实现](architecture.md#客户端适配)列出了各格式的解析和去重规则。[测试说明](testing.md#可选的客户端样本回放)提供离线回放命令。

@@ -37,9 +37,9 @@ export PIER06_NOTARY_PROFILE="pier06-notary"
 ```sh
 version=$(plutil -extract CFBundleShortVersionString raw -o - Scripts/Info.plist)
 dir="build/release/v$version"
-(cd "$dir" && shasum -a 256 -c SHA256SUMS.txt)
-gh release create "v$version" --draft --verify-tag --title "Pier 06 $version" \
-  --generate-notes "$dir/Pier06-macOS.zip" "$dir/appcast.xml" "$dir/SHA256SUMS.txt"
+(cd "$dir" && shasum -a 256 -c SHA256SUMS.txt) &&
+  gh release create "v$version" --draft --verify-tag --title "Pier 06 $version" \
+    --generate-notes "$dir/Pier06-macOS.zip" "$dir/appcast.xml" "$dir/SHA256SUMS.txt"
 ```
 
 核对草稿中的三个附件和版本说明，将其作为最新正式版发布。随后从 README 下载 ZIP，在同一目录放好校验文件，执行 `shasum -a 256 -c SHA256SUMS.txt`。用上一版应用选择「检查更新…」，确认能安装、重启、保留偏好，再次检查时显示已是最新版本。

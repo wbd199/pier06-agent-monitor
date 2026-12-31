@@ -126,9 +126,17 @@ enum Display {
     }
 }
 
+extension Dictionary where Key == Source, Value == Feed {
+    /// Antigravity has three entrances. A working one takes precedence on both surfaces.
+    func status(for platform: Platform) -> Feed? {
+        let states = compactMap { $0.key.platform == platform ? $0.value : nil }
+        return [.ready, .direct, .incompatible, .unavailable, .missing].first(where: states.contains)
+    }
+}
+
 extension Snapshot {
     func readable(_ platform: Platform) -> Bool {
-        Source.allCases.contains { $0.platform == platform && feeds[$0]?.readable == true }
+        feeds.contains { $0.key.platform == platform && $0.value.readable }
     }
     func shownRate(_ platform: Platform? = nil) -> Rate? {
         if let platform {

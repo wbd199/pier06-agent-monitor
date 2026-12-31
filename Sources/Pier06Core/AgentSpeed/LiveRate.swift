@@ -23,7 +23,7 @@ enum ResponseTiming {
     }
 }
 
-/// The two Pier 06 sources emit final counts. Only work still generating needs an estimate.
+/// Only work still generating needs an estimate. Final counts drive measured speed.
 enum LiveRate {
     static let liveWindowMs: Int64 = 3000
     static let recentWindowMs: Int64 = 10 * 60_000

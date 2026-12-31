@@ -60,12 +60,19 @@ public struct ConnectionPlan: Codable, Equatable, Sendable {
 }
 
 extension Platform {
-    var database: String? {
+    /// The storage layout decides how a client is read, independently of its quota support.
+    enum Storage: Equatable {
+        case indexed, journal, database(String)
+    }
+
+    var storage: Storage {
         switch self {
-        case .openCode: return "opencode.db"
-        case .zcode: return "db.sqlite"
-        case .minimax: return "v2/sqlite/runtime-state.sqlite"
-        default: return nil
+        case .codex, .antigravity: return .indexed
+        case .openCode: return .database("opencode.db")
+        case .zcode: return .database("db.sqlite")
+        case .minimax: return .database("v2/sqlite/runtime-state.sqlite")
+        case .claude, .deepSeek, .geminiCLI, .kimi, .qwen, .grok, .pi, .codeBuddy, .workBuddy:
+            return .journal
         }
     }
 }

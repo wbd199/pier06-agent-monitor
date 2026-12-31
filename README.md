@@ -22,7 +22,7 @@ Pier 06 是 macOS 上的 AI Agent 监控工具。它把 Codex、Antigravity、Cl
 
 ### 从源码安装
 
-需要 Xcode 的 Swift 工具链。若 Pier 06 已在运行，请先从菜单栏退出。在包含 `Package.swift` 的项目根目录执行以下命令，首次构建会下载 Sparkle。
+请使用包含 Swift 6.0 或更高版本编译器的 Xcode。若 Pier 06 已在运行，请先从菜单栏退出。在包含 `Package.swift` 的项目根目录执行以下命令，首次构建会下载 Sparkle。
 
 ```sh
 PIER06_APP="/Applications/Pier 06.app" ./Scripts/package.sh &&
@@ -43,7 +43,7 @@ PIER06_APP="/Applications/Pier 06.app" ./Scripts/package.sh &&
 - 在「模型与角色」筛选要显示的模型。
 - 右键工作室，在「员工分组」中切换为[按项目或客户端分组](docs/usage.md#员工分组与换班)。
 
-Codex 和 Antigravity 已在 Mac 上实测，其余 12 个客户端使用[离线样本验证](docs/clients.md#支持范围)。
+全部 14 个客户端均通过[离线样本验证](docs/clients.md#支持范围)，其中 Codex 和 Antigravity 还在 Mac 上做过实机验证。
 
 **工位是空的？** 上方动图使用模拟会话。Pier 06 只显示能在本机读到的会话。先在已开启的客户端发起一个任务，再到「设置 → 客户端」检查[会话目录和读取状态](docs/clients.md#读取状态)。
 
@@ -66,8 +66,10 @@ Pier 06 在本机以只读方式解析会话记录，不会回复消息、批准
 | [发布更新](docs/releases.md) | 通用安装包、签名、公证和 GitHub Releases |
 | [美术与署名](docs/artwork.md) | 原画、角色图集、动作帧和参考作品 |
 
-## 致谢
+## 许可与致谢
+
+Pier 06 自有源代码、测试和构建脚本采用 [MIT 许可证](LICENSE)。第三方代码沿用各自的许可证。场景、角色图集、图标、截图和视频不在 MIT 授权范围内。
 
 部分会话解析、测速与额度读取代码来自 [Agent Speed v1.13.2](https://github.com/zoefix/agent-speed/tree/v1.13.2/macos/Sources/AgentSpeedCore)，详见[复用范围与许可](ThirdParty/AgentSpeed/README.md)。压缩日志由 [Zstandard](ThirdParty/Zstandard/README.md) 解码。应用更新使用 [Sparkle 2.11.2](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.2)。三者的许可证均随应用分发。
 
-角色设计参考了 ZipZipPipe 等作者的原设、JerryZRic 的设定图和 SelinLee 的 Q 版三视图。详见[作品出处](docs/artwork.md#作品出处)。
+工作室角色参考了 ZipZipPipe 的视频、JerryZRic 的社区设定图和 SelinLee 的 Q 版三视图。具体来源与使用说明见[作品出处](docs/artwork.md#作品出处)。

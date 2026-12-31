@@ -44,7 +44,7 @@ final class Rollout {
     // 分块追读时不发布中途扫到的历史回合。
     func reconcile(_ a: inout Agent, at now: Date) {
         guard available, !more, let turn, turn.began <= now.addingTimeInterval(3) else { return }
-        // 旧客户端可能只有 task_started 的时间。它只在没有回合索引时确认开工。
+        // 缺少回合 ID 的开始事件或实际输出只用于没有索引的日志。
         if turn.id.isEmpty && a.updated != .distantPast { return }
         if turn.id != a.turn || turn.id.isEmpty {
             guard turn.began > (a.ended ?? a.began ?? a.updated) else { return }
@@ -113,6 +113,11 @@ final class Rollout {
         case .agentMessage(let recipient):
             if recipient == agentPath && !streaming { pendingStart = time }
         case .output:
+            // 部分协作和工具会话没有 task_started。只认本会话的模型输出，
+            // 不能用继承的上下文、系统指令或用量重播推断开工。
+            if turn == nil || time > (turn?.ended?.timeIntervalSince1970 ?? .infinity) {
+                turn = Turn(id: "", began: Date(timeIntervalSince1970: time))
+            }
             streaming = true
             generating = pendingStart ?? time
         case .turnContext(let model, _):

@@ -275,17 +275,19 @@ final class StudioView: NSView {
         lastUptime = ProcessInfo.processInfo.systemUptime
         let interval = ProcessInfo.processInfo.isLowPowerModeEnabled ? 0.2 : 0.1
         let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            let now = ProcessInfo.processInfo.systemUptime
-            if self.scene.advance(min(0.35, max(0, now - self.lastUptime))) {
-                self.updateReadouts()
-            }
-            self.lastUptime = now
-            self.animation.needsDisplay = true
+            // 计时器只注册在主运行循环，同步更新当前帧，避免排队绘制旧帧。
+            MainActor.assumeIsolated { self?.animateFrame() }
         }
         timer.tolerance = interval * 0.15
         RunLoop.main.add(timer, forMode: .common)
         tickTimer = timer
+    }
+
+    private func animateFrame() {
+        let now = ProcessInfo.processInfo.systemUptime
+        if scene.advance(min(0.35, max(0, now - lastUptime))) { updateReadouts() }
+        lastUptime = now
+        animation.needsDisplay = true
     }
 
     override func updateTrackingAreas() {

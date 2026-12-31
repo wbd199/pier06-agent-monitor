@@ -66,6 +66,7 @@ final class CharacterKit {
 final class Artwork {
     let background: CGImage
     let pierWater: PierWater
+    let pearlPins: PearlAccessory.PinCache
     let original: CGImage
     private let characters: [Role: CharacterKit]
     private(set) var originals: [Texture] = []
@@ -117,6 +118,7 @@ final class Artwork {
         original = reference
         background = try Self.dayScene(reference)
         pierWater = try PierWater(background: background)
+        pearlPins = PearlAccessory.PinCache()
         characters = try Dictionary(uniqueKeysWithValues: Role.allCases.map { role in
             (role, try CharacterKit(.layout(for: role)))
         })
@@ -173,6 +175,7 @@ final class Artwork {
     init(daylight: Artwork, lighting: StudioLighting) {
         background = lighting.render(daylight.background)
         pierWater = daylight.pierWater
+        pearlPins = daylight.pearlPins
         original = daylight.original
         characters = daylight.characters
         originals = daylight.originals

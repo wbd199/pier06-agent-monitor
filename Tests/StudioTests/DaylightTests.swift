@@ -26,7 +26,7 @@ private final class FakeLocation: SunLocating {
     }
 }
 
-private final class DaylightFixture {
+@MainActor private final class DaylightFixture {
     let prefs = MemoryPreferences()
     let locator = FakeLocation()
     var zone = TimeZone(identifier: "Asia/Shanghai")!
@@ -46,7 +46,7 @@ private final class DaylightFixture {
     }
 }
 
-final class DaylightTests: XCTestCase {
+@MainActor final class DaylightTests: XCTestCase {
     func testMissingOrUnknownCityUsesFixedLightWithoutRequestingLocation() {
         for name in [nil, "Unlisted"] as [String?] {
             let f = DaylightFixture()

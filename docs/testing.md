@@ -1,6 +1,6 @@
 # 构建与测试
 
-在包含 `Package.swift` 的项目根目录运行以下命令。应用支持 macOS 14 及以上版本。构建使用 Xcode 的 Swift 工具链和系统 SQLite。首次构建时 Swift Package Manager 会按 [Package.resolved](../Package.resolved) 下载 Sparkle。
+在包含 `Package.swift` 的项目根目录运行以下命令。应用支持 macOS 14 及以上版本。项目使用 Swift 6 语言模式和系统 SQLite。请使用包含 Swift 6.0 或更高版本编译器的 Xcode。首次构建时 Swift Package Manager 会按 [Package.resolved](../Package.resolved) 下载 Sparkle。
 
 ## 打包
 
@@ -28,9 +28,9 @@ AGENT_SPEED_FIXTURES="/path/to/agent-speed/spec/fixtures" \
   swift test --disable-keychain -c release --scratch-path tmp/swift-build
 ```
 
-[样本回放测试](../Tests/Pier06CoreTests/AgentSpeedFixtureTests.swift)在临时目录中读取样本副本，核对各来源的当日总量、缓存和上报的推理量，并连续替换 MiniMax 数据库以检查状态变化。未设置 `AGENT_SPEED_FIXTURES` 时只跳过这一项。
+[样本回放测试](../Tests/Pier06CoreTests/AgentSpeedFixtureTests.swift)在临时目录中读取样本副本，通过与应用相同的读取入口核对各来源的当日输入、输出、缓存和上报的推理量，同时检查 Codex 的协作关系和活动状态，以及连续替换 MiniMax 数据库时的状态变化。未设置 `AGENT_SPEED_FIXTURES` 时只跳过这一项。
 
-样本覆盖 Codex 和 Antigravity 之外的 12 个客户端。千问的部分样本含有上游估算的推理量，Pier 06 只显示服务商实际报告的数值。详见[客户端适配](architecture.md#客户端适配)。
+回放覆盖全部 14 个客户端，共核对 186 条已完成响应。测试以每组样本中最后一条有效记录的本地日期作为「今天」，按响应结束时间统计当天用量。千问的部分样本含有上游估算的推理量，Pier 06 只显示服务商实际报告的数值。详见[客户端适配](architecture.md#客户端适配)。
 
 ## 窗口自检
 

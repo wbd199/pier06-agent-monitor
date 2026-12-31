@@ -21,7 +21,7 @@ private struct LocationCache: Codable {
     }
 }
 
-final class Daylight: ObservableObject {
+@MainActor final class Daylight: ObservableObject {
     private static let cacheKey = "daylight.location"
     private static let lifetime: TimeInterval = 72 * 3600
     private let prefs: PreferenceStore

@@ -641,6 +641,53 @@ extension ReaderTests {
         XCTAssertEqual(seats.seats, original)
     }
 
+    func testChangingTimeZoneRebuildsTodayFromUnchangedLogs() throws {
+        let original = NSTimeZone.default
+        defer { NSTimeZone.default = original }
+        NSTimeZone.default = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        // At 08:00 UTC, move local midnight past only the earlier response.
+        _ = try writeSession("early.jsonl", id: "early", date: now.addingTimeInterval(-7 * 3600))
+        _ = try writeSession("late.jsonl", id: "late", date: now.addingTimeInterval(-4 * 3600))
+        let r = reader
+        XCTAssertEqual(r.snapshot(at: now).metrics.output, 36)
+        NSTimeZone.default = try XCTUnwrap(TimeZone(secondsFromGMT: -2 * 3600))
+        XCTAssertEqual(r.snapshot(at: now).metrics.output, 18)
+        NSTimeZone.default = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        XCTAssertEqual(r.snapshot(at: now).metrics.output, 36)
+    }
+
+    func testMidnightRefreshesAnIdleSnapshot() {
+        let r = reader
+        let midnight = Calendar.current.startOfDay(for: now)
+        let before = r.snapshot(at: midnight.addingTimeInterval(-1))
+        let after = r.snapshot(at: midnight)
+        XCTAssertTrue(before != after)
+        XCTAssertTrue(after == r.snapshot(at: midnight.addingTimeInterval(1)))
+    }
+
+    func testArchivedCodexUsageSurvivesRemovalOfTurnHistory() throws {
+        let log = try writeSession("completed.jsonl", id: "closed", date: now)
+        let archive = home.appendingPathComponent(".codex/archived_sessions/completed.jsonl")
+        try FileManager.default.createDirectory(at: archive.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: log, to: archive)
+        _ = try create(".codex/state_5.sqlite", """
+            CREATE TABLE threads(id,cwd,agent_nickname,agent_role,updated_at INTEGER,thread_source,archived,source,rollout_path);
+            CREATE TABLE thread_spawn_edges(parent_thread_id,child_thread_id);
+            INSERT INTO threads VALUES('closed','/demo',NULL,NULL,1800000000,'user',1,'vscode','\(archive.path)');
+            """)
+        let history = try create(".codex/thread_history_1.sqlite", """
+            CREATE TABLE thread_turns(thread_id,turn_id,status,started_at INTEGER,completed_at INTEGER,rollout_ordinal);
+            """)
+        let r = reader
+        let first = r.snapshot(at: now)
+        XCTAssertTrue(first.agents.isEmpty)
+        XCTAssertEqual(first.metrics.output, 18)
+        run(history, "INSERT INTO thread_turns VALUES('closed','work','completed',1799999999,1800000000,1)")
+        let next = r.snapshot(at: now.addingTimeInterval(1))
+        XCTAssertTrue(next.agents.isEmpty)
+        XCTAssertEqual(next.metrics.output, 18)
+    }
+
     func testDiscoverySkipsInternalArchivedSymlinkAndColdLogs() throws {
         let good = try writeSession("new.jsonl.zst", id: "g", date: now)
         _ = try writeSession("internal.jsonl", id: "i", date: now, origin: "guardian_review")
@@ -681,6 +728,27 @@ extension ReaderTests {
         XCTAssertFalse(stream.more)
         XCTAssertEqual(meter.snapshot(at: now, generating: [:], agents: []).output, 78)
     }
+    func testDeepSeekResumesAtFrameBoundaryWithPartialJSONLine() throws {
+        let file = home.appendingPathComponent(".dsh/sessions/demo/session.v4.jsonl.zstd")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let header = #"{"type":"session","id":"demo","createdAt":1799999999000,"cwd":"/demo"}"#
+        let a = #"{"type":"assistant/message","time":1800000000000,"seq":1,"data":{"usage":{"outputTokens":19},"message":{"id":"a"}}}"#
+        let b = #"{"type":"assistant/message","time":1800000001000,"seq":2,"data":{"usage":{"outputTokens":7},"message":{"id":"b"}}}"#
+        try rawFrames(header + "\n" + a + "\n" + b.prefix(50)).write(to: file)
+        var plan = ConnectionPlan()
+        plan.enabled = [.deepSeek]
+        let r = Reader(home: home, plan: plan)
+        XCTAssertEqual(r.snapshot(at: now).metrics.output, 19)
+        let handle = try FileHandle(forWritingTo: file)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        try handle.write(contentsOf: rawFrames(b.dropFirst(50) + "\n"))
+        let next = r.snapshot(at: now.addingTimeInterval(1), changed: [file.path])
+        XCTAssertEqual(next.metrics.output, 26)
+        XCTAssertTrue(next.metrics.incomplete.isEmpty)
+        XCTAssertEqual(r.snapshot(at: now.addingTimeInterval(2), rediscover: true).metrics.output, 26)
+    }
+
     func testCompressedStreamSpansLargeFrameAndStopsAtCorruption() throws {
         let url = home.appendingPathComponent("large.jsonl.zst")
         // One 65 MiB frame of RLE blocks followed by a separate frame with a response.

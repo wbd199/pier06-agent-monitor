@@ -146,7 +146,7 @@ struct MonitorCard {
         }
         for (i, platform) in clients.enumerated() {
             let mid = y + Self.header + (CGFloat(i) + 0.5) * Self.row
-            let state = feedState(platform, snapshot)
+            let state = snapshot.feeds.status(for: platform) ?? .missing
             let name = platform.displayName
             let width = (columns.first?.1.minX ?? box.maxX - 90) - x - 39
             let meter = columns.contains { $0.0 == .live }
@@ -181,8 +181,10 @@ struct MonitorCard {
 
         func drawValues(_ platform: Platform?, at mid: CGFloat) {
             let isTotal = platform == nil
-            let output = current ? snapshot.shownOutput(platform) : nil
-            let incomplete = platform.map { metrics.incomplete.contains($0) } ?? !metrics.incomplete.isEmpty
+            let usage = current ? snapshot.shownUsage(platform) : nil
+            let output = usage?.output.value
+            let incomplete = usage?.output.partial == true
+                || (platform.map { metrics.incomplete.contains($0) } ?? !metrics.incomplete.isEmpty)
             let pending = platform.map { metrics.pending.contains($0) } ?? !metrics.pending.isEmpty
             for (kind, column) in columns {
                 let value: String
@@ -215,11 +217,6 @@ struct MonitorCard {
                      alignment: .center, digits: true)
             }
         }
-    }
-
-    private func feedState(_ platform: Platform, _ snapshot: Snapshot) -> Feed {
-        let feeds = Source.allCases.compactMap { $0.platform == platform ? snapshot.feeds[$0] : nil }
-        return [.ready, .direct, .incompatible, .unavailable].first(where: feeds.contains) ?? .missing
     }
 
     /// 按墙上那台显示器的外壳画，光线只影响金属、玻璃和接头，读数始终清晰。

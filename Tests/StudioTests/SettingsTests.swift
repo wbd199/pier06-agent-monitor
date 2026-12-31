@@ -4,7 +4,19 @@ import XCTest
 
 @testable import Pier06
 
-final class SettingsTests: XCTestCase {
+@MainActor final class SettingsTests: XCTestCase {
+    func testAntigravityStatusCombinesEntrancesInSettingsAndMonitor() {
+        let state = ConnectionState(plan: ConnectionPlan())
+        XCTAssertEqual(state.status(.antigravity).0, "检测中")
+        state.feeds = [.app: .missing, .cli: .incompatible, .ide: .direct, .codex: .ready]
+        XCTAssertEqual(state.feeds.status(for: .antigravity), .direct)
+        XCTAssertEqual(state.status(.antigravity).0, Feed.direct.rawValue)
+        state.feeds[.ide] = .unavailable
+        XCTAssertEqual(state.status(.antigravity).0, Feed.incompatible.rawValue)
+        state.plan.enabled.remove(.antigravity)
+        XCTAssertEqual(state.status(.antigravity).0, "未开启")
+    }
+
     func testPreviewDirectoryLabelsDoNotExposeCustomPaths() {
         var plan = ConnectionPlan()
         plan.locations[.codex] = "/example/alternate"

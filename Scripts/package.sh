@@ -47,6 +47,7 @@ install -m 644 Scripts/Info.plist "$app/Contents/Info.plist"
 for asset in Reference PearlPoses {Pearl,Iris,Claude,DeepSeek,Kimi,Qwen,GLM,Grok,MiniMax,Studio}{Desk,Walk}; do
     install -m 644 "Artwork/Runtime/$asset.png" "$resources/$asset.png"
 done
+install -m 644 LICENSE "$resources/Pier06-Code-LICENSE.txt"
 install -m 644 ThirdParty/AgentSpeed/LICENSE "$resources/AgentSpeed-LICENSE.txt"
 install -m 644 ThirdParty/Zstandard/LICENSE "$resources/Zstandard-LICENSE.txt"
 plutil -lint "$app/Contents/Info.plist"

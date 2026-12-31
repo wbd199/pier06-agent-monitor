@@ -91,7 +91,7 @@ final class PierWater {
         (305, 970), (401, 954), (418, 979), (565, 987), (685, 976),
         (849, 976), (974, 979), (1119, 974), (1129, 954),
     ]
-    private static let shade = CGGradient(
+    private let shade = CGGradient(
         colorsSpace: CGColorSpaceCreateDeviceRGB(),
         colors: [color(0x0096ad), color(0x00acb8, 0.79), color(0x00a7b1, 0)].map(\.cgColor) as CFArray,
         locations: [0, 0.46, 1])!
@@ -103,7 +103,7 @@ final class PierWater {
                 ctx.translateBy(x: x, y: y)
                 ctx.scaleBy(x: 2.4, y: 1)
                 ctx.setAlpha(brightness * (0.45 + 0.43 * cos(swell)))
-                ctx.drawRadialGradient(Self.shade, startCenter: .zero, startRadius: 0, endCenter: .zero,
+                ctx.drawRadialGradient(shade, startCenter: .zero, startRadius: 0, endCenter: .zero,
                                        endRadius: 8, options: [])
             }
         }

@@ -43,7 +43,7 @@ final class WallClockTests: XCTestCase {
         }
     }
 
-    func testResetPinSurvivesSnapshotsAndDoesNotFollowWindowLevel() throws {
+    @MainActor func testResetPinSurvivesSnapshotsAndDoesNotFollowWindowLevel() throws {
         let settings = StudioSettings(MemoryPreferences())
         settings.flag(.pinned).wrappedValue = true
         var options = DisplayOptions(settings.prefs)

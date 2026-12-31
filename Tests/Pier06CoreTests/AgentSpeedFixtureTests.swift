@@ -33,17 +33,14 @@ final class AgentSpeedFixtureTests: XCTestCase {
         var covered = Set<Platform>()
         var responseCount = 0
         var plan = ConnectionPlan()
-        var meter = Meter()
-        var clients: LocalClients?
+        var reader: Reader?
         func check(_ platform: Platform, _ folder: URL?, _ records: [Fields], reuse: Bool = false,
                    phases: Fields? = nil, file: StaticString = #filePath, line: UInt = #line) throws {
             XCTAssertFalse(records.isEmpty, file: file, line: line)
             if !reuse {
                 plan.enabled = [platform]
                 plan.locations = folder.map { [platform: $0.path] } ?? [:]
-                meter = Meter()
-                meter.plan = plan
-                clients = LocalClients(home: home, plan: plan)
+                reader = Reader(home: home, keepRecent: true, plan: plan)
             }
             // Discard the two deliberately non-calendar dates in WorkBuddy and unfinished Claude rows.
             func valid(_ t: Double) -> Bool { (1_700_000_000_000...1_900_000_000_000).contains(t) }
@@ -51,12 +48,10 @@ final class AgentSpeedFixtureTests: XCTestCase {
                 .filter { $0["final"] as? Bool != false && valid($0.number("endMs") ?? 0) }
             let times = rows.compactMap { $0.number("endMs") } + records.compactMap { $0.number("lastLineMs") }
             let now = Date(timeIntervalSince1970: try XCTUnwrap(times.filter(valid).max()) / 1000)
-            meter.advance(now: now)
-            let batch = try XCTUnwrap(clients).read(now: now, sweep: true, changed: [], meter: meter)
-            XCTAssertTrue(batch.feeds.values.contains(.ready), platform.rawValue, file: file, line: line)
-            XCTAssertTrue(batch.pending.isEmpty, file: file, line: line)
-            let result = meter.snapshot(at: now, generating: batch.generating, agents: batch.agents)
-            let daily = result.daily[platform] ?? DailyUsage()
+            let batch = try XCTUnwrap(reader).snapshot(at: now, rediscover: true)
+            XCTAssertTrue(batch.feeds.values.contains(where: \.readable), platform.rawValue, file: file, line: line)
+            XCTAssertTrue(batch.metrics.pending.isEmpty, file: file, line: line)
+            let daily = batch.metrics.daily[platform] ?? DailyUsage()
             let today = rows.filter {
                 Calendar.current.isDate(Date(timeIntervalSince1970: ($0.number("endMs") ?? 0) / 1000), inSameDayAs: now)
             }
@@ -68,6 +63,11 @@ final class AgentSpeedFixtureTests: XCTestCase {
                     return total + row.countAt(key)
                 }
                 XCTAssertEqual(actual.value ?? 0, sum, "\(platform.rawValue) \(key)", file: file, line: line)
+            }
+            if platform == .codex {
+                XCTAssertEqual(batch.agents.count, records.count, file: file, line: line)
+                XCTAssertEqual(batch.agents.filter(\.isChild).count, records.filter { $0["isSubagent"] as? Bool == true }.count)
+                XCTAssertEqual(batch.agents.filter(\.phase.active).count, records.filter { $0.text("phase") != "idle" }.count)
             }
             if let phases {
                 XCTAssertEqual(batch.agents.count, phases.count, file: file, line: line)
@@ -84,6 +84,7 @@ final class AgentSpeedFixtureTests: XCTestCase {
         }
 
         let folders: [(Platform, String)] = [
+            (.codex, "codex"),
             (.claude, "claude/projects"), (.deepSeek, "dsh/sessions"), (.geminiCLI, "gemini/tmp"),
             (.pi, "pi/agent/sessions"), (.pi, "pi/custom-sessions"), (.codeBuddy, "codebuddy/projects"),
             (.workBuddy, "workbuddy/.workbuddy/projects"), (.workBuddy, "workbuddy/.workbuddy-ai/projects")
@@ -99,6 +100,7 @@ final class AgentSpeedFixtureTests: XCTestCase {
             }
             try check(platform, folder, agents(files))
         }
+        try check(.antigravity, copy("antigravity"), agents(parser.mapAt("antigravity").mapAt("databases")))
         try check(.openCode, copy("opencode"), agents(parser.mapAt("opencode").mapAt("agents")))
         try check(.kimi, copy("kimi/sessions"), harness.mapAt("kimi").list("files"))
         try check(.grok, copy("grok/sessions"), harness.mapAt("grok").list("files"))
@@ -124,7 +126,7 @@ final class AgentSpeedFixtureTests: XCTestCase {
             _ = try copy("minimax/live-states/state-\(i + 1).sqlite", as: db)
             try check(.minimax, home.appendingPathComponent("live"), agents(step), reuse: i > 0, phases: step)
         }
-        XCTAssertEqual(covered, Set(Platform.allCases.filter { !$0.supportsQuotas }))
-        XCTAssertEqual(responseCount, 148)
+        XCTAssertEqual(covered, Set(Platform.allCases))
+        XCTAssertEqual(responseCount, 186)
     }
 }

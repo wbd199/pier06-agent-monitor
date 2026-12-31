@@ -7,8 +7,8 @@ enum SettingSwitch: String {
 }
 
 /// 菜单快捷操作和设置控件共用已有偏好。只有用户操作才写入，打开页面不迁移配置。
-final class StudioSettings: ObservableObject {
-    static let widths = [480, 624, 768, 960]
+@MainActor final class StudioSettings: ObservableObject {
+    nonisolated static let widths = [480, 624, 768, 960]
     let prefs: PreferenceStore
     let daylight: Daylight
     var onChange: (() -> Void)?

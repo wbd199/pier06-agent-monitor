@@ -5,7 +5,7 @@ import CoreLocation
 protocol SunLocating: AnyObject {
     var authorization: CLAuthorizationStatus { get }
     var permissionChanged: (() -> Void)? { get set }
-    func askPermission()
+    @MainActor func askPermission()
     func request(_ reply: @escaping (CLLocation?) -> Void)
     func cancel()
 }
@@ -26,7 +26,7 @@ final class SunLocation: NSObject, SunLocating, CLLocationManagerDelegate {
         manager.delegate = self
     }
 
-    func askPermission() {
+    @MainActor func askPermission() {
         guard authorization == .notDetermined else { return }
         // 设置窗口属于非激活式菜单栏应用。只有用户亲自开启此功能才申请授权。
         NSApp.activate()

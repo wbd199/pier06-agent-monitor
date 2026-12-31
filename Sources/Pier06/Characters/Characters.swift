@@ -136,7 +136,7 @@ struct Actor {
             let origin = CGPoint(x: x + dx - sprite.rect.width / 2, y: y + dy - sprite.rect.height + bob)
             draw(sprite.image, in: CGRect(origin: origin, size: sprite.rect.size))
             if pearl && outfit != 0 {
-                PearlAccessory(outfit).portrait(original, in: CGRect(origin: origin, size: sprite.rect.size))
+                PearlAccessory(outfit, pins: art.pearlPins).portrait(original, in: CGRect(origin: origin, size: sprite.rect.size))
             }
             if original <= 2 && tick % 64 == 13 && !still {
                 // 特写以舞台尺寸定位眼睛，歪头的眼镜款沿镜片角度眨眼。
@@ -175,7 +175,7 @@ struct Actor {
             draw(sprite, in: r)
             if variant == 1 && body == 11 && tapping && !still { tap(at: CGPoint(x: x, y: y)) }
             accessory(
-                bounds: r, variant: variant, front: true,
+                art, bounds: r, variant: variant, front: true,
                 glasses: body == 0 || body == 1 || body == 2 || body == 3 || body == 11)
         }
         if !pearl && original != nil && outfit >= 8 {
@@ -269,7 +269,7 @@ struct Actor {
                     ctx.scaleBy(x: -1, y: 1)
                     onChair(image, in: rect, side: true)
                 }
-                ornament(in: rect, left: false, mug: false, profile: false, pose: pose)
+                ornament(art, in: rect, left: false, mug: false, profile: false, pose: pose)
             }
             return
         }
@@ -285,7 +285,7 @@ struct Actor {
             }
             if pose == 5 { sip(in: rect, image: image, original: mug, left: left) }
             if pose == 6 { read(in: rect, left: left) }
-            ornament(in: rect, left: left, mug: mug, profile: action == .treadmill, pose: pose)
+            ornament(art, in: rect, left: left, mug: mug, profile: action == .treadmill, pose: pose)
         }
         switch action {
         case .reading: art.armchair.draw()
@@ -295,7 +295,7 @@ struct Actor {
         }
     }
 
-    private func ornament(in rect: CGRect, left: Bool, mug: Bool, profile: Bool, pose: Int) {
+    private func ornament(_ art: Artwork, in rect: CGRect, left: Bool, mug: Bool, profile: Bool, pose: Int) {
         let w = rect.width
         let h = rect.height
         if pearl {
@@ -309,7 +309,7 @@ struct Actor {
             default: u = 0.27
             }
             let pin = CGPoint(x: rect.minX + w * (left ? 1 - u : u), y: rect.minY + h * (pose == 9 ? 0.33 : 0.30))
-            PearlAccessory(outfit).draw(at: pin, scale: 0.84, flipped: left)
+            PearlAccessory(outfit, pins: art.pearlPins).draw(at: pin, scale: 0.84, flipped: left)
             return
         }
         let accent = CGPoint(
@@ -349,7 +349,7 @@ struct Actor {
 
     private var ornaments: (light: Ink, middle: Ink, dark: Ink) {
         switch role {
-        case .pearl: return PearlAccessory(outfit).tones
+        case .pearl: return PearlAccessory.tones(for: outfit)
         case .iris: return (0xa8bcff, 0x7375dc, 0x463586)
         case .claude: return (0xffe2b7, 0xf3894e, 0x803e2c)
         case .deepSeek: return (0xc5e9ff, 0x6494de, 0x273c75)
@@ -365,11 +365,11 @@ struct Actor {
     private var dark: Ink { ornaments.dark }
     private var middle: Ink { ornaments.middle }
 
-    private func accessory(bounds r: CGRect, variant: Int, front: Bool, glasses: Bool) {
+    private func accessory(_ art: Artwork, bounds r: CGRect, variant: Int, front: Bool, glasses: Bool) {
         if pearl {
             guard outfit != 0 else { return }
             let pin = CGPoint(x: r.minX + r.width * 0.245, y: r.minY + r.height * 0.36)
-            PearlAccessory(outfit).draw(at: pin, scale: sleeping ? 0.93 : 1)
+            PearlAccessory(outfit, pins: art.pearlPins).draw(at: pin, scale: sleeping ? 0.93 : 1)
             return
         }
         let c = CGPoint(x: r.minX + r.width * 0.17, y: r.minY + r.height * (front ? 0.38 : 0.26))

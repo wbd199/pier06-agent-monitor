@@ -48,16 +48,16 @@
 
 ## 作品出处
 
-场景和角色图集使用图像生成工具制作。GPT、Gemini、Claude、DeepSeek、Kimi、Qwen 和 GLM 的造型参考 [SelinLee 的角色图鉴](https://selinlee.github.io/ai-moe-atlas/zh/)，Grok 与 MiniMax 参考 JerryZRic 的设定图。上表链接到原作者或社区画廊。
+场景和角色动作图集使用图像生成工具制作。GPT、Gemini、Claude、DeepSeek、Kimi、Qwen 和 GLM 的造型参考了 [SelinLee 基于社区角色制作的三视图](https://github.com/SelinLee/ai-moe-atlas/blob/a3b0e05ddfb54d91961ee7f3c8ad57578a5332e1/README.md)，Grok 与 MiniMax 参考了 JerryZRic 的社区设定图。上表列出相关作品及其来源。
 
 - [JerryZRic 的九张设定图](https://github.com/TreapGoGo/deepseek-whale-girl/issues/36)由社区画廊收录。作者说明采用鲸鱼娘开源资产库的设定图框架，其他角色主要参考 ZipZipPipe 的[《大 AI 和小 AI 们》](https://www.bilibili.com/video/BV1tE9XBbErS/)。
-- [SelinLee 的七张 Q 版三视图](https://selinlee.github.io/ai-moe-atlas/zh/chibi/)中 GPT、Gemini、Claude、Kimi 和 Qwen 的角色原设署名为 ZipZipPipe。DeepSeek 的署名包括上善无形和 ZipZipPipe，该版标注 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。该系列中 GLM 的原设署名和使用条件尚未确认。
+- [SelinLee 的图鉴](https://selinlee.github.io/ai-moe-atlas/zh/chibi/)将 GPT、Gemini、Claude、Kimi 和 Qwen 的社区设计署名为 ZipZipPipe。DeepSeek 的角色原型署名为上善无形，二创设计署名为 ZipZipPipe，该版标注 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。图鉴尚未确认 GLM 狐娘这一版的设计出处和使用条件。
 
 下表列出 GPT 和 Gemini 的其他参考作品。
 
 | 作品 | GPT | Gemini |
 | --- | --- | --- |
 | [ApprenTice · Q 版立绘](https://github.com/HABAI182/ai-girls-atlas/blob/main/THIRD_PARTY_NOTICES.md) | [原图](https://github.com/HABAI182/ai-girls-atlas/blob/main/assets/apprentice/gpt/apprentice-chatgpt-chibi.png) | [原图](https://github.com/HABAI182/ai-girls-atlas/blob/main/assets/apprentice/gemini/apprentice-gemini-chibi.png) |
-| [ZipZipPipe · 原作视频截帧](https://www.bilibili.com/video/BV1tE9XBbErS/) | [原图](https://github.com/HABAI182/ai-girls-atlas/blob/main/assets/zipzippipe/gpt/video-frame-zipzippipe-BV1tE9XBbErS-23s.png) | [原图](https://github.com/HABAI182/ai-girls-atlas/blob/main/assets/zipzippipe/gemini/video-frame-zipzippipe-BV1tE9XBbErS-11s.png) |
+| [ZipZipPipe · 视频截帧](https://www.bilibili.com/video/BV1tE9XBbErS/) | [截帧](https://github.com/HABAI182/ai-girls-atlas/blob/main/assets/zipzippipe/gpt/video-frame-zipzippipe-BV1tE9XBbErS-23s.png) | [截帧](https://github.com/HABAI182/ai-girls-atlas/blob/main/assets/zipzippipe/gemini/video-frame-zipzippipe-BV1tE9XBbErS-11s.png) |
 
 ApprenTice 的两张衍生图采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)，详见[图集署名记录](https://github.com/HABAI182/ai-girls-atlas/blob/main/THIRD_PARTY_NOTICES.md)。其他参考作品的使用条件见各自的发布说明。

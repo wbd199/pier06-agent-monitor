@@ -33,7 +33,7 @@ final class ClientDatabase {
         agents.removeAll(keepingCapacity: true)
         generating.removeAll(keepingCapacity: true)
         guard stamp.main != nil else { feed = .missing; return }
-        let since = String(Int64((now.timeIntervalSince1970 - 86400) * 1000))
+        let since = String(Int64(now.sessionHistoryStart.timeIntervalSince1970 * 1000))
         do {
             let db = try ReadStore(file)
             switch source {

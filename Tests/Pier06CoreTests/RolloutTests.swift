@@ -57,6 +57,32 @@ final class RolloutTests: XCTestCase {
         XCTAssertThrowsError(try stream.read(from: 0, meter: meter))
         XCTAssertFalse(stream.available)
     }
+    func testMissingStartRequiresActualOutputAndRespectsIndexedTurns() throws {
+        let header = line(-6, "session_meta", #""id":"x","subagent_history_start_ordinal":3"#)
+        let inherited = line(-5, "response_item", #""type":"reasoning""#, 2)
+        let setup = line(-4, "response_item", #""type":"message","role":"developer""#, 3)
+        try Data((header + inherited + setup).utf8).write(to: file)
+        var direct = Agent(key: "x", source: .codex, phase: .unknown, updated: .distantPast)
+        try stream.read(from: 0, meter: meter)
+        stream.reconcile(&direct, at: now)
+        XCTAssertEqual(direct.updated, .distantPast)
+
+        try append(line(-2, "response_item", #""type":"function_call""#, 4))
+        try stream.read(from: 0, meter: meter)
+        var indexed = Agent(key: "x", source: .codex, phase: .waiting, updated: now.addingTimeInterval(-5))
+        stream.reconcile(&indexed, at: now)
+        XCTAssertEqual(indexed.phase, .waiting)
+        stream.reconcile(&direct, at: now)
+        XCTAssertEqual(direct.phase, .busy)
+        XCTAssertEqual(direct.began, now.addingTimeInterval(-2))
+
+        try append(line(0, "event_msg", #""type":"task_complete","turn_id":"t""#, 5))
+        try stream.read(from: 0, meter: meter)
+        var ended = Agent(key: "x", source: .codex, phase: .unknown, updated: .distantPast)
+        stream.reconcile(&ended, at: now)
+        XCTAssertEqual(ended.phase, .done)
+    }
+
     func testSubagentBoundaryAndDuplicateEvents() throws {
         let header = line(-25, "session_meta", "\"id\":\"x\",\"subagent_history_start_ordinal\":3")
         let old = line(

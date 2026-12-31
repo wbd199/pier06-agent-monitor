@@ -1,10 +1,17 @@
 import Foundation
 
+extension Date {
+    /// Discovery covers the last 24 hours and the entire local day, even after a DST fall-back.
+    var sessionHistoryStart: Date {
+        min(addingTimeInterval(-86400), Calendar.current.startOfDay(for: self))
+    }
+}
+
 /// Serial use, owned by Monitor. The UI receives immutable value snapshots only.
 public final class Reader {
     public let plan: ConnectionPlan
     let home: URL
-    private let other: LocalClients
+    private var other: LocalClients
     let codex: URL
     let gemini: URL
     let keepRecent: Bool
@@ -13,7 +20,7 @@ public final class Reader {
     private var stamps: [Source: [DatabaseStamp]] = [:]
     private var catalogue: [Source: [IndexedAgent]] = [:]
     private var lastDiscovery = Date.distantPast
-    private var lastDay = Date.distantPast
+    private var lastDay: Date?
     private var meter = Meter()
     private var streams: [URL: Rollout] = [:]
     private var databases: [URL: AntigravitySession] = [:]
@@ -106,9 +113,18 @@ public final class Reader {
     }
 
     public func snapshot(at now: Date = Date(), changed: Set<String> = [], rediscover: Bool = false) -> Snapshot {
-        let day = Calendar.current.startOfDay(for: now)
+        let calendar = Calendar.current
+        let day = calendar.startOfDay(for: now)
+        let historyStart = now.sessionHistoryStart
         let sweep = rediscover || day != lastDay || abs(now.timeIntervalSince(lastDiscovery)) >= 10
         if day != lastDay {
+            // At ordinary midnight keep tailing. If the old boundary is no longer local
+            // midnight, rebuilding only the meter would lose records behind the cursors.
+            if let previous = lastDay, day < previous || calendar.startOfDay(for: previous) != previous {
+                streams.removeAll()
+                databases.removeAll()
+                other = LocalClients(home: home, plan: plan)
+            }
             codexOffsets.removeAll()
             lastDay = day
         }
@@ -124,7 +140,7 @@ public final class Reader {
         var valid = Set<URL>()
         fastPaths.removeAll(keepingCapacity: true)
         hasPending = false
-        for source in plan.sources where source.platform.supportsQuotas {
+        for source in plan.sources where source.platform.storage == .indexed {
             refresh(source, at: now, force: sweep)
             guard let entries = catalogue[source] else { continue }
             for entry in entries {
@@ -198,7 +214,7 @@ public final class Reader {
                     incomplete.insert(source.platform)
                 }
                 if entry.monitorOnly || (entry.direct && a.updated == .distantPast) { continue }
-                if !keepRecent && now.timeIntervalSince(a.updated) >= 86400 && a.phase != .waiting { continue }
+                if !keepRecent && a.updated < historyStart && a.phase != .waiting { continue }
                 if a.phase == .idle && previousPhases[a.id]?.active == true {
                     completed[a.id] = now
                 } else if a.phase.active {
@@ -234,7 +250,7 @@ public final class Reader {
             feeds.merge(batch.feeds) { _, current in current }
             for var a in batch.agents {
                 let age = now.timeIntervalSince(a.updated)
-                guard age < 86400 || a.phase == .waiting || keepRecent else { continue }
+                guard a.updated >= historyStart || a.phase == .waiting || keepRecent else { continue }
                 let before = a.phase
                 a.phase = a.phase.aged(seconds: age)
                 a.uncertain = before == .busy && a.phase == .unknown && age < 3600
@@ -250,6 +266,7 @@ public final class Reader {
         var snapshot = Snapshot(agents, feeds: feeds)
         previousPhases = Dictionary(uniqueKeysWithValues: snapshot.agents.map { ($0.id, $0.phase) })
         var metrics = meter.snapshot(at: now, generating: generating, agents: snapshot.agents)
+        metrics.dayStart = day
         metrics.incomplete = incomplete
         metrics.pending = pending
         if feeds[.codex]?.readable != true { metrics.codexLimits = metrics.codexLimits.map(\.empty) }

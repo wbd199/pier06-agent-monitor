@@ -108,7 +108,7 @@ public enum Feed: String, Sendable {
     case direct = "仅会话"
     case missing = "未发现"
     case unavailable = "暂不可读"
-    case incompatible = "格式已变化"
+    case incompatible = "格式有变"
 }
 
 /// 同一来源可运行多个模型，角色随实际使用的模型变化。

@@ -28,7 +28,9 @@
 
 [ConnectionPlan](../Sources/Pier06Core/Monitoring/Connections.swift) 分开处理客户端开关、目录和模型筛选。客户端决定读取范围，模型决定展示和汇总范围。例如，Antigravity 的桌面、CLI 和 IDE 共用一个开关，同一会话出现在多个入口时取较新状态。
 
-- **Codex** 从 `state_5.sqlite`、`thread_history_1.sqlite` 和 JSONL、JSONL.zst 文件读取。目录监听可发现尚未进入索引的会话。已归档会话不出现在工位上，当天产生的用量仍可计入。
+`Platform.storage` 按数据存放方式选择读取流程。Codex 和 Antigravity 使用索引与会话文件，OpenCode、ZCode 和 MiniMax 使用 SQLite，其余客户端使用日志。是否能查询额度单独判断。
+
+- **Codex** 从 `state_5.sqlite`、`thread_history_1.sqlite` 和 JSONL、JSONL.zst 文件读取。目录监听可发现尚未进入索引的会话。缺少回合索引和 `task_started` 时，需看到本会话的模型输出或工具调用才判断开工。已归档会话不占工位，状态库仍指向可读日志时，当天用量仍可计入。
 - **Antigravity** 从 `antigravity`、`antigravity-cli`、`antigravity-ide` 目录下的 `conversation_summaries.db` 与会话库读取。摘要缺失时，使用步骤元数据补查。
 
 部分扫描器、文件监听和速率计算来自 [Agent Speed v1.13.2](https://github.com/zoefix/agent-speed/tree/5664ed334afbb8dec4393f4d89ed6b313e2b3f84/macos/Sources/AgentSpeedCore)。[选用的 Swift 源码](../Sources/Pier06Core/AgentSpeed/)随 Pier06Core 一起编译，来源与修改范围见[第三方说明](../ThirdParty/AgentSpeed/README.md)。

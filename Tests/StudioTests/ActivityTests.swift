@@ -227,9 +227,10 @@ final class ActivityTests: XCTestCase {
     }
 
     func testWavesMoveAcrossTheWindowAndRepeatAtBothFrameRates() {
+        let sea = WindowSea()
         for area in [CGRect(477, 177, 76, 51), CGRect(689, 181, 42, 46), CGRect(731, 177, 42, 51),
                      CGRect(790, 196, 32, 10), CGRect(950, 177, 76, 51)] {
-            func waves(_ t: Double) -> Data { pixels(area) { WindowSea.draw(at: t) } }
+            func waves(_ t: Double) -> Data { pixels(area) { sea.draw(at: t) } }
             let start = waves(0)
             XCTAssertNotEqual(start, waves(0.1), "\(area)")
             XCTAssertNotEqual(start, waves(0.2), "\(area)")
@@ -238,6 +239,7 @@ final class ActivityTests: XCTestCase {
     }
 
     func testWindowWavesLeaveTheSceneryAndRoomUntouched() {
+        let sea = WindowSea()
         let area = CGRect(460, 110, 580, 145)
         let protected = [
             CGRect(460, 110, 580, 66), CGRect(460, 230, 580, 25), // 天空、窗台
@@ -250,7 +252,7 @@ final class ActivityTests: XCTestCase {
         for t in 0..<24 {
             let masked = pixels(area) {
                 NSGraphicsContext.pen.clip(to: protected)
-                WindowSea.draw(at: Double(t) * 0.5)
+                sea.draw(at: Double(t) * 0.5)
             }
             XCTAssertEqual(masked, empty, "frame \(t)")
         }
@@ -299,7 +301,7 @@ final class ActivityTests: XCTestCase {
                     }
                 }
                 let original = render(false), layered = render(true)
-                for region in [WindowSea.bounds, PierWater.bounds] {
+                for region in [studio.windowSea.bounds, PierWater.bounds] {
                     let box = studio.layout.convert(region).inset(-2)
                     var visible = 0, different = 0, outside = 0
                     for y in max(0, Int(box.minY * scale))..<min(original.pixelsHigh, Int(ceil(box.maxY * scale))) {

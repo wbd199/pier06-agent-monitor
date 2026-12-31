@@ -1,12 +1,13 @@
 import AppKit
 
 /// 后窗外的水面。所有波纹共享一条海平线，在每块玻璃里连续通过。
-enum WindowSea {
+struct WindowSea {
     static let period: Double = 12
-    static let bounds = water.boundingBoxOfPath.integral
+    let bounds: CGRect
+    private let water: CGPath
 
     // 使用场景坐标避开窗棂、海岸、帆船和窗台上的花瓶。透明的动画层不重画整间房。
-    private static let water: CGPath = {
+    init() {
         let mask = CGMutablePath()
         for x: CGFloat in [477, 521, 950, 994] {
             mask.addRect(CGRect(x, 177, 31, 15))
@@ -23,17 +24,18 @@ enum WindowSea {
             CGPoint(x: 857, y: 228), CGPoint(x: 687, y: 228), CGPoint(x: 687, y: 205),
             CGPoint(x: 661, y: 205), CGPoint(x: 657, y: 196),
         ]))
-        return mask
-    }()
+        water = mask
+        bounds = mask.boundingBoxOfPath.integral
+    }
 
     // 淡化原画上固定的白色光斑，让高光随波峰移动，保留原有的蓝绿色渐变。
-    private static let reflection = CGGradient(
+    private let reflection = CGGradient(
         colorsSpace: CGColorSpaceCreateDeviceRGB(),
         colors: [color(0x00bbf6, 0), color(0x00bbf6, 0.74), color(0x00bbf6, 0)].map(\.cgColor) as CFArray,
         locations: [0, 0.5, 1])!
 
-    static func draw(at seconds: Double, lighting: StudioLighting = .day) {
-        let phase = seconds.truncatingRemainder(dividingBy: period) / period
+    func draw(at seconds: Double, lighting: StudioLighting = .day) {
+        let phase = seconds.truncatingRemainder(dividingBy: Self.period) / Self.period
         let angle = phase * 2 * .pi
         let shadow = lighting.tint(0x0575cc, 0x804593, 0x111b57)
         let foam = lighting.tint(0x92f9ff, 0xffb583, 0x609cea)

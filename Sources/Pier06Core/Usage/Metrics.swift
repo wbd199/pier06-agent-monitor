@@ -14,6 +14,8 @@ public struct Rate: Equatable, Sendable {
 
 public struct Metrics: Equatable, Sendable {
     public var platforms: [Platform] = [.codex, .antigravity]
+    /// An idle day needs a new snapshot even if all counters are still zero.
+    public internal(set) var dayStart: Date?
     public var daily: [Platform: DailyUsage] = [:]
     public var today: [Platform: Int] { daily.compactMapValues { $0.output.value } }
     public var speeds: [Platform: Rate] = [:]
@@ -106,7 +108,9 @@ final class Meter {
         if identifiers.contains(r.key) {
             guard let owner, let prior = revisable[r.key], prior.file == owner, prior.reading != r else { return false }
             if prior.reading.endMs >= dayStart {
-                day[prior.reading.platform]?.add(prior.reading.usage, sign: -1)
+                let platform = prior.reading.platform
+                day[platform]?.add(prior.reading.usage, sign: -1)
+                if day[platform] == DailyUsage() { day[platform] = nil }
             }
             if prior.reading.endMs >= lowerBound - 5000 { recent.removeAll { $0.key == r.key } }
         }

@@ -112,6 +112,24 @@ final class SeatingTests: XCTestCase {
         XCTAssertEqual(room.present.count, 6)
         XCTAssertEqual(snapshot.count(.collaboration), 0)
     }
+    func testLateParentMetadataRemovesMemberFromSeatQueue() {
+        var room = Seating()
+        let extra = agent(7, .busy)
+        room.update(Snapshot(working + [extra]), now: clock)
+        XCTAssertEqual(room.queue, [extra.id])
+
+        // The direct log can arrive before the index identifies a child session.
+        var child = agent(7, .busy, parent: "s0")
+        room.update(Snapshot(working + [child]), now: clock)
+        XCTAssertTrue(room.queue.isEmpty)
+        XCTAssertEqual(room.cast.filter { $0.id == extra.id }.count, 1)
+        XCTAssertFalse(room.seats.contains(extra.id))
+        child.phase = .done
+        room.update(Snapshot(working + [child]), now: clock)
+        XCTAssertTrue(room.queue.isEmpty)
+        XCTAssertNil(room.departures[extra.id])
+        XCTAssertFalse(room.present.contains(extra.id))
+    }
     func testEmptyLoadingSnapshotDoesNotDiscardSeats() {
         var room = Seating()
         let saved = working.reversed().map { String(memberNumber($0.id), radix: 16) }

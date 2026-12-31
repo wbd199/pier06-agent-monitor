@@ -78,8 +78,9 @@ public struct Seating: Sendable {
     }
 
     public mutating func update(members all: [Agent], now: Date) {
-        let agents = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
         let mains = all.filter { !$0.isChild }
+        // A late parent ID can move a queued or departing member into the child cast.
+        let agents = Dictionary(uniqueKeysWithValues: mains.map { ($0.id, $0) })
         let working = mains.filter(\.holdsSeat).sorted { ($0.orderTime, $0.id) < ($1.orderTime, $1.id) }
         let inactive = mains.filter { !$0.holdsSeat }.sorted {
             if $0.updated != $1.updated { return $0.updated > $1.updated }
@@ -94,7 +95,7 @@ public struct Seating: Sendable {
             }
         }
         for i in seats.indices {
-            if let id = seats[i], agents[id]?.isChild != false { seats[i] = nil }
+            if let id = seats[i], agents[id] == nil { seats[i] = nil }
         }
         departures = departures.filter { $0.value > now && agents[$0.key]?.holdsSeat == false }
         leftQueue = leftQueue.filter { id in

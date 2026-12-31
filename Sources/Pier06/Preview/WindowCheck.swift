@@ -513,7 +513,7 @@ extension Desktop {
                     (.studio, "settings"), (.readouts, "readouts"), (.quotas, "quotas"),
                     (.clients, "sources"), (.updates, "updates"), (.models, "models"),
                 ]
-                func visit(_ index: Int) {
+                @MainActor func visit(_ index: Int) {
                     if index == pages.count {
                         self.selection.plan.models.remove(.claude)
                         let plan = ConnectionPlan.load(self.prefs)

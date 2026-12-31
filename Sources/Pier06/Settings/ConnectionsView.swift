@@ -22,7 +22,7 @@ final class ConnectionState: ObservableObject {
         return preview ? platform.defaultDirectory : plan.displayPath(platform)
     }
 
-    func chooseFolder(_ platform: Platform) {
+    @MainActor func chooseFolder(_ platform: Platform) {
         guard !preview, let panel else { return }
         let picker = NSOpenPanel()
         picker.canChooseDirectories = true
@@ -41,12 +41,8 @@ final class ConnectionState: ObservableObject {
     }
     func status(_ p: Platform) -> (String, Color) {
         guard plan.enabled.contains(p) else { return ("未开启", .secondary) }
-        let states = plan.sources.filter { $0.platform == p }.compactMap { feeds[$0] }
-        if states.contains(.ready) { return ("可读取", .green) }
-        if states.contains(.direct) { return ("仅会话", .green) }
-        if states.contains(.incompatible) { return ("格式有变", .orange) }
-        if states.contains(.unavailable) { return ("暂不可读", .orange) }
-        return states.isEmpty ? ("检测中", .secondary) : ("未发现", .orange)
+        guard let state = feeds.status(for: p) else { return ("检测中", .secondary) }
+        return (state.rawValue, state.readable ? .green : .orange)
     }
 }
 

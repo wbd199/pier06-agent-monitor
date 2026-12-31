@@ -34,7 +34,7 @@ extension Reader {
             FROM threads t LEFT JOIN thread_spawn_edges e ON e.child_thread_id = t.id
             WHERE coalesce(t.source,'') NOT LIKE '%"guardian"%' AND coalesce(t.thread_source,'') <> 'guardian_review'
             """
-        let cutoff = Int(now.timeIntervalSince1970) - 86400
+        let cutoff = Int(now.sessionHistoryStart.timeIntervalSince1970)
         let day = Calendar.current.startOfDay(for: now)
         let start = Int(day.timeIntervalSince1970)
         var rows = try state.query(
@@ -73,18 +73,18 @@ extension Reader {
             let archived = thread[10] == "1"
             let requiresStats = stamp >= Double(start) || (!archived && seeded < 3)
             guard !archived || requiresStats else { continue }
-            guard
-                let turn = try history.query(
-                    """
-                    SELECT turn_id, status, started_at, completed_at FROM thread_turns
-                    WHERE thread_id = ? ORDER BY rollout_ordinal DESC LIMIT 1
-                    """, [id]
-                ).first
-            else { continue }
-
-            let began = Self.date(turn[2])
-            let end = Self.date(turn[3])
-            var phase = Self.codexPhase(turn[1])
+            // 归档后回合索引可能已清空。统计只依赖状态库指向的日志，无需恢复角色。
+            let turn = archived ? nil : try history.query(
+                """
+                SELECT turn_id, status, started_at, completed_at FROM thread_turns
+                WHERE thread_id = ? ORDER BY rollout_ordinal DESC LIMIT 1
+                """, [id]
+            ).first
+            guard archived || turn != nil else { continue }
+            let turnID = turn?[0] ?? ""
+            let began = turn.flatMap { Self.date($0[2]) }
+            let end = turn.flatMap { Self.date($0[3]) }
+            var phase = turn.map { Self.codexPhase($0[1]) } ?? .idle
             var action = ""
             var updated = end ?? began ?? Date(timeIntervalSince1970: stamp)
             var waited = 0.0
@@ -103,7 +103,7 @@ extension Reader {
                     END
                     """ : "NULL"
                 let cutoff = Int64((now.timeIntervalSince1970 - ServerActivity.visitDuration) * 1000)
-                let params = (hasJSON ? [String(cutoff)] : []) + [id, turn[0]]
+                let params = (hasJSON ? [String(cutoff)] : []) + [id, turnID]
                 try history.scan(
                     """
                     SELECT item_type,created_at_ms,completed_at_ms,\(activity) FROM thread_items
@@ -145,7 +145,7 @@ extension Reader {
                     WHERE thread_id=? AND turn_id=? AND item_type IN
                     ('requestUserInput','approvalRequest','commandExecutionApproval','fileChangeApproval')
                     AND completed_at_ms IS NOT NULL
-                    """, [id, turn[0]]
+                    """, [id, turnID]
                 ).first?.first
                 waited = (wait.flatMap(Double.init) ?? 0) / 1000
             }
@@ -156,7 +156,7 @@ extension Reader {
                 parent: isSubagent && thread[5].isEmpty ? "?" : (thread[5].isEmpty ? nil : thread[5]),
                 phase: phase, action: action, updated: updated, model: Self.clean(thread[8], limit: 80),
                 title: Self.clean(thread[11].isEmpty ? thread[7] : thread[11]), began: began, ended: end,
-                waitSeconds: waited, waitingSince: waitingSince, turn: turn[0])
+                waitSeconds: waited, waitingSince: waitingSince, turn: turnID)
             var entry = IndexedAgent(agent: a, monitorOnly: archived)
             entry.serverFinished = serverFinished
             if (requiresStats || phase.active) && !thread[9].isEmpty {
@@ -214,13 +214,14 @@ extension Reader {
             ORDER BY last_modified_time DESC
             """)
         try db.checkSnapshot()
+        let cutoff = now.sessionHistoryStart
         var retained = 0
         return rows.compactMap { row in
             guard let date = Self.date(row[2]), !row[0].isEmpty else { return nil }
             let phase = Self.antigravityPhase(row[1], unfinished: row[7] == "1", killed: row[8] == "1")
             let uris = try? JSONDecoder().decode([String].self, from: Data(row[3].utf8))
             let child = !row[5].isEmpty || (Int(row[6]) ?? 0) > 0
-            if now.timeIntervalSince(date) >= 86400 && phase != .waiting {
+            if date < cutoff && phase != .waiting {
                 guard keepRecent && !child && retained < 6 else { return nil }
             }
             if !child { retained += 1 }

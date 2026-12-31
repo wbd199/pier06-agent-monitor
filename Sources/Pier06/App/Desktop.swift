@@ -18,7 +18,7 @@ private final class DetailPanel: StudioPanel {
     override func performClose(_ sender: Any?) { orderOut(nil) }
 }
 
-final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
+@MainActor final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     let directory = Directory()
     private var reader: Reader?
     let prefs: PreferenceStore
@@ -151,7 +151,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDe
             monitor = listener
             listener.start(displayActive: view.displayActive)
             appsChanged()
-            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.clockTick() }
+            let timer = Timer(timeInterval: 1, target: self, selector: #selector(clockTick(_:)), userInfo: nil, repeats: true)
             timer.fireDate = Date(timeIntervalSince1970: floor(Date().timeIntervalSince1970) + 1)
             timer.tolerance = 0.14
             clock = timer
@@ -256,7 +256,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDe
             $0.hasPrefix(Platform.antigravity.rawValue + "/")
         }
     }
-    private func clockTick() {
+    @objc private func clockTick(_ timer: Timer) {
         guard view != nil, view.displayActive else { return }
         if view.animating != view.shouldAnimate { view.scheduleAnimation() }
         let now = Date()

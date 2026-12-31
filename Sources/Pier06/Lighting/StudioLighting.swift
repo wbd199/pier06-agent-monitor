@@ -108,7 +108,7 @@ struct StudioLighting: Equatable {
     }
 
     // 与舞台同一坐标系。避开窗框、吊灯、绿植、窗台花瓶和玻璃罐。
-    private static let panes: CGPath = {
+    private var panes: CGPath {
         let p = CGMutablePath()
         func pane(_ pairs: [CGFloat]) {
             p.addPath(path(stride(from: 0, to: pairs.count, by: 2).map {
@@ -140,11 +140,11 @@ struct StudioLighting: Equatable {
         pane([655,125, 663,117, 662,111, 933,111, 933,212, 903,206, 882,218,
               864,230, 686,230, 686,210, 677,206, 660,209, 655,220])
         return p
-    }()
+    }
 
     private func viewOutside() {
         scope { ctx in
-            ctx.addPath(Self.panes)
+            ctx.addPath(panes)
             ctx.clip()
             // 远岸、帆船、灯塔保留原画轮廓，天空单独铺渐变。
             rounded(CGRect(470, 80, 570, 154), 0, 0x231966, 0.35 * night)

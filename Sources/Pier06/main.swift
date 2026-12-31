@@ -30,16 +30,6 @@ if args.contains("--status") {
     exit(0)
 }
 
-func launch() {
-    let app = NSApplication.shared
-    app.setActivationPolicy(.accessory)
-    let check = args.contains("--check-window")
-    let plan = check ? ConnectionPlan() : ConnectionPlan.load(UserDefaults.standard)
-    let delegate = Desktop(plan: plan, verify: check)
-    app.delegate = delegate
-    withExtendedLifetime(delegate) { app.run() }
-}
-
 if args.count >= 3 && (args[1] == "--preview" || args[1] == "--icon") {
     _ = NSApplication.shared
     if args[1] == "--icon" {
@@ -55,4 +45,12 @@ if args.count >= 3 && (args[1] == "--preview" || args[1] == "--icon") {
     exit(0)
 }
 
-launch()
+do {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    let check = args.contains("--check-window")
+    let plan = check ? ConnectionPlan() : ConnectionPlan.load(UserDefaults.standard)
+    let delegate = Desktop(plan: plan, verify: check)
+    app.delegate = delegate
+    withExtendedLifetime(delegate) { app.run() }
+}

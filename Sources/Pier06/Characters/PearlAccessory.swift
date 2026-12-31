@@ -9,18 +9,25 @@ struct PearlAccessory {
         (0xd6f0e6, 0x4c9996, 0x345f66), (0xc3e7ff, 0x4e78a8, 0x374368),
         (0xffdfd3, 0xc57b67, 0x753f45), (0xe1dbff, 0x817ac0, 0x50486d),
     ]
+    typealias PinCache = NSCache<NSNumber, CGImage>
+    private let pins: PinCache
     private let outfit: Int
     let tones: Tones
 
-    init(_ outfit: Int) {
+    init(_ outfit: Int, pins: PinCache) {
         self.outfit = outfit
+        self.pins = pins
+        tones = Self.tones(for: outfit)
+    }
+
+    static func tones(for outfit: Int) -> Tones {
         // 逐列为同款配饰挑选不同色相。小号工位上的相邻蓝紫、粉橘容易混在一起。
         let swatches = [
             0, 1, 2, 3, 4, 5, 6, 7,
             5, 6, 7, 0, 1, 2, 4, 3,
             3, 4, 5, 6, 2, 0, 1, 4,
         ]
-        tones = Self.colors[swatches[outfit % swatches.count]]
+        return colors[swatches[outfit % swatches.count]]
     }
 
     // 特写以原图局部像素为坐标。只给材质上色，亮部、眼睛、金边和外轮廓来自原画。
@@ -76,12 +83,11 @@ struct PearlAccessory {
     }
 
     // 只缓存用到的发饰，动画帧沿用同一张小图。角色转向时连同发饰镜像。
-    private static let pins = NSCache<NSNumber, CGImage>()
     func draw(at point: CGPoint, scale: CGFloat = 1, flipped: Bool = false) {
         guard outfit != 0 else { return }
         let key = NSNumber(value: outfit)
         let pin: CGImage
-        if let ready = Self.pins.object(forKey: key) {
+        if let ready = pins.object(forKey: key) {
             pin = ready
         } else {
             let tile = bitmap(width: 144, height: 144, scale: 3) {
@@ -110,7 +116,7 @@ struct PearlAccessory {
             }
             guard let image = tile.cgImage else { return }
             pin = image
-            Self.pins.setObject(pin, forKey: key)
+            pins.setObject(pin, forKey: key)
         }
         let radius = 24 * scale
         paint(pin, in: CGRect(point.x - radius, point.y - radius, radius * 2, radius * 2), flipped: flipped)

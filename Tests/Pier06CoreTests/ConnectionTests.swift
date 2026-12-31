@@ -25,7 +25,8 @@ final class ConnectionTests: XCTestCase {
         return file
     }
     private func database(_ p: Platform, _ sql: String) throws -> URL {
-        let file = ConnectionPlan().root(p, home: home).appendingPathComponent(try XCTUnwrap(p.database))
+        guard case .database(let filename) = p.storage else { throw StoreError.schema }
+        let file = ConnectionPlan().root(p, home: home).appendingPathComponent(filename)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         var db: OpaquePointer?
         XCTAssertEqual(sqlite3_open(file.path, &db), SQLITE_OK)
@@ -201,9 +202,27 @@ final class ConnectionTests: XCTestCase {
         let hidden = meter.snapshot(at: now, generating: [:], agents: [])
         XCTAssertEqual(hidden.output, 0)
         XCTAssertNil(hidden.today[.openCode])
+        XCTAssertNil(hidden.daily[.openCode], "A filtered-out call must leave the same ledger as an idle client")
         XCTAssertEqual(hidden.total.value, 0)
         XCTAssertTrue(meter.observe(response("gpt-5"), owner: db))
         XCTAssertEqual(meter.snapshot(at: now, generating: [:], agents: []).output, 42)
+    }
+
+    func testColdStartLateOnAFallBackDayIncludesTheFirstHour() throws {
+        let original = NSTimeZone.default
+        defer { NSTimeZone.default = original }
+        NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2025-11-03T07:45:00Z")) // Local 23:45
+        let early = Calendar.current.startOfDay(for: now).addingTimeInterval(900)
+        let ms = Int(early.timeIntervalSince1970 * 1000)
+        _ = try database(.zcode, """
+            CREATE TABLE session(id,directory,parent_id);
+            CREATE TABLE model_usage(id,session_id,model_id,status,started_at INTEGER,completed_at INTEGER,output_tokens);
+            INSERT INTO session VALUES ('s','/demo',NULL);
+            INSERT INTO model_usage VALUES ('item','s','glm-5','completed',\(ms-2000),\(ms),20);
+            """)
+        let snapshot = Reader(home: home, plan: localPlan(.zcode)).snapshot(at: now)
+        XCTAssertEqual(snapshot.metrics.output, 20)
     }
 
     func testZCodeInputAlreadyIncludesTheCache() throws {
