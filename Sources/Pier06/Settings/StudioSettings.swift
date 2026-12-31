@@ -12,10 +12,20 @@ enum SettingSwitch: String {
     let prefs: PreferenceStore
     let daylight: Daylight
     var onChange: (() -> Void)?
+    var onMenuReadoutChange: (() -> Void)?
+    @Published var menuReadout: MenuReadout {
+        didSet {
+            guard menuReadout != oldValue else { return }
+            prefs.set(menuReadout.key, forKey: "menuReadout")
+            onMenuReadoutChange?()
+        }
+    }
 
     init(_ prefs: PreferenceStore, daylight: Daylight? = nil) {
         self.prefs = prefs
         self.daylight = daylight ?? Daylight(prefs)
+        let saved = prefs.string(forKey: "menuReadout")
+        menuReadout = MenuReadout.choices(ConnectionPlan.load(prefs)).first { $0.key == saved } ?? .tasks
         prefs.register(defaults: ["width": 624, "showTotal": true, "showSources": true, "showAverage": true, "showToday": true])
     }
 

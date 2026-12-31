@@ -35,7 +35,7 @@ final class Studio {
     private(set) var focus: QuotaFocus?
     private(set) var visibleLimits: [Limit] = []
     private(set) var now = Date()
-    var wallClock: WallClock { WallClock(now, reduced: options.reduced) }
+    var wallClock: WallClock { WallClock(now, reduced: options.reduced, lighting: lighting) }
     private(set) var layout: Dashboard
     private(set) var resetCard: ResetCard
     private(set) var monitorCard: MonitorCard

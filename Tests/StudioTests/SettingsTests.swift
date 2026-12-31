@@ -33,6 +33,24 @@ import XCTest
         StudioSettings(MemoryPreferences())
     }
 
+    func testMenuReadoutPersistsAndListsOnlyEnabledClients() {
+        let settings = isolatedSettings()
+        XCTAssertEqual(settings.menuReadout, .tasks)
+        var plan = ConnectionPlan()
+        plan.enabled = [.claude, .geminiCLI]
+        plan.save(settings.prefs)
+        let choices = MenuReadout.choices(plan)
+        XCTAssertEqual(choices, [.tasks, .speed(nil), .speed(.claude), .speed(.geminiCLI)])
+        settings.flag(.showTotal).wrappedValue = false
+        settings.flag(.showSources).wrappedValue = false
+        for choice in choices {
+            settings.menuReadout = choice
+            XCTAssertEqual(StudioSettings(settings.prefs).menuReadout, choice)
+        }
+        plan.enabled.removeAll()
+        XCTAssertEqual(MenuReadout.choices(plan), [.tasks, .speed(nil)])
+    }
+
     func testOfflinePreferencesAreIsolatedAndFallBackToRegisteredDefaults() {
         let first = isolatedSettings()
         first.width = 960

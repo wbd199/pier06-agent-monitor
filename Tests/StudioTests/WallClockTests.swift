@@ -185,12 +185,12 @@ final class WallClockTests: XCTestCase {
         let date = Date(timeIntervalSince1970: 14 * 3600 + 30 * 60 + 15)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
-        let dial = WallClock(date, reduced: false, calendar: calendar)
+        let dial = WallClock(date, reduced: false, lighting: .day, calendar: calendar)
         XCTAssertEqual(dial.hourAngle, .pi * 2.5 / 6, accuracy: 0.0001)
         XCTAssertEqual(dial.minuteAngle, .pi, accuracy: 0.0001)
         XCTAssertEqual(dial.second, 15)
         calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 5 * 3600 + 45 * 60))
-        let shifted = WallClock(date, reduced: false, calendar: calendar)
+        let shifted = WallClock(date, reduced: false, lighting: .day, calendar: calendar)
         XCTAssertEqual(shifted.hour, 8)
         XCTAssertEqual(shifted.minute, 15)
         XCTAssertEqual(shifted.second, 15)
@@ -228,9 +228,29 @@ final class WallClockTests: XCTestCase {
         XCTAssertEqual(scene.wallClock.minute, 1)
     }
 
+    func testDialDimsWithRoomEvenWithReducedMotion() throws {
+        let scene = Studio(art: try Artwork())
+        var options = DisplayOptions()
+        options.reduced = true
+        scene.configure(options: options, width: 624, maxSize: CGSize(width: 1200, height: 900))
+        func dial(_ phase: String) throws -> CGFloat {
+            scene.advanceClock(Sample(phase).date)
+            let image = bitmap(width: 48, height: 48) {
+                scene.wallClock.draw(in: CGRect(0, 0, 48, 48))
+            }
+            // 九点方向的空白表盘，避开刻度和指针。
+            let color = try XCTUnwrap(image.colorAt(x: 11, y: 24)?.usingColorSpace(.deviceGray))
+            return color.whiteComponent
+        }
+        let day = try dial("default"), dusk = try dial("dusk"), night = try dial("night")
+        XCTAssertLessThan(dusk, day)
+        XCTAssertLessThan(night, dusk)
+        XCTAssertLessThan(night, day * 0.75)
+    }
+
     func testClockAdvancesAndMatchesHitTargetAtAllWindowSizes() throws {
         let scene = Studio(art: try Artwork())
-        let date = Calendar.current.startOfDay(for: Date())
+        let date = Calendar.current.startOfDay(for: Sample().date)
         for width: CGFloat in [480, 624, 768, 960] {
             var options = DisplayOptions()
             for monitorPinned in [false, true] {
@@ -250,7 +270,8 @@ final class WallClockTests: XCTestCase {
                     }
                     let start = render(0)
                     XCTAssertNotEqual(start, render(15))
-                    XCTAssertEqual(start, render(12 * 3600))
+                    XCTAssertNotEqual(start, render(12 * 3600))
+                    XCTAssertEqual(scene.wallClock.hour, 0)
                 }
             }
         }

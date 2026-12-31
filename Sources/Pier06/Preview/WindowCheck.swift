@@ -88,7 +88,7 @@ extension Desktop {
         check(menu.items.contains { $0.representedObject as? String == "update" && $0.action == nil }
               && !updates.enabled, "离线自检不启动更新或发起网络请求")
         check(menu.items.contains { $0.representedObject as? String == "front" }, "普通窗口可从菜单前移")
-        check(menu.items.compactMap { $0.submenu?.title } == ["工作室大小", "浮窗置顶", "员工分组"], "三个快捷菜单")
+        check(menu.items.compactMap { $0.submenu?.title } == ["工作室大小", "浮窗置顶", "员工分组", "菜单栏显示"], "四个快捷菜单")
         check(menu.items.contains { $0.representedObject as? String == "settings" && $0.keyEquivalent == "," }, "设置入口")
         guard let context = view.menu, context !== menu, context.delegate === self else {
             check(false, "工作室右键菜单")
@@ -104,6 +104,22 @@ extension Desktop {
             return group
         }
         let widths = StudioSettings.widths.map { "\($0) pt" }
+        let readings = ["任务数", "实时速度 · 全部客户端", "实时速度 · Codex", "实时速度 · Antigravity"]
+        let choices = options(menu, "菜单栏显示", readings, selected: readings[0])
+        let taskTitle = status.button?.title
+        choices.performActionForItem(at: 1)
+        check(status.button?.title == " 48 tok/s ?1", "菜单栏合计显示总速度和待确认数")
+        choices.performActionForItem(at: 2)
+        check(settings.menuReadout == .speed(.codex) && status.button?.title == " G 32 tok/s ?1"
+              && status.button?.toolTip?.contains("Codex") == true, "猫头菜单选择单个客户端")
+        _ = options(context, "菜单栏显示", readings, selected: readings[2])
+        selection.plan.enabled.remove(.codex)
+        check(settings.menuReadout == .speed(nil), "断开所选客户端时显示总速度")
+        selection.plan.enabled.insert(.codex)
+        settings.menuReadout = .speed(.antigravity)
+        check(status.button?.title == " A 16 tok/s ?1", "设置切换为 Antigravity 实时速度")
+        settings.menuReadout = .tasks
+        check(status.button?.title == taskTitle, "恢复任务数")
         func contextClick(_ command: String) {
             menuNeedsUpdate(context)
             guard let index = context.items.firstIndex(where: { $0.representedObject as? String == command }) else {
@@ -347,10 +363,18 @@ extension Desktop {
         check(inFront(island, of: peer), "点击工作室移到前面")
         peer.orderFrontRegardless()
         check(inFront(peer, of: island), "工作室可再次被遮挡")
+        menuNeedsUpdate(menu)
+        context.delegate?.menuWillOpen?(context)
+        check(inFront(peer, of: island), "刷新菜单和打开右键菜单不前移")
+        menu.delegate?.menuWillOpen?(menu)
+        check(inFront(island, of: peer) && island.level == .normal, "打开猫头菜单时前移但不置顶")
+        peer.orderFrontRegardless()
+        check(inFront(peer, of: island), "打开猫头菜单后仍可被覆盖")
         click("front")
         check(inFront(island, of: peer) && island.level == .normal, "菜单前移不置顶")
         click("pinned")
         peer.orderFrontRegardless()
+        menu.delegate?.menuWillOpen?(menu)
         check(island.level == .floating && inFront(island, of: peer), "置顶")
         menuNeedsUpdate(menu)
         check(!menu.items.contains { $0.representedObject as? String == "front" }, "置顶时隐藏前移入口")
@@ -390,6 +414,7 @@ extension Desktop {
         verifyClock()
         settings.flag(.still).wrappedValue.toggle()
         click("visible")
+        menu.delegate?.menuWillOpen?(menu)
         check(!island.isVisible && !view.animating, "隐藏暂停")
         click("visible")
         check(island.isVisible, "显示")

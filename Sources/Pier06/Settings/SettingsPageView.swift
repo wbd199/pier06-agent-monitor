@@ -29,7 +29,7 @@ struct SettingsPageView: View {
                     VStack(alignment: .leading, spacing: 20) {
                         switch page {
                         case .studio: StudioPane(settings: settings)
-                        case .readouts: ReadoutPane(settings: settings, artwork: artwork)
+                        case .readouts: ReadoutPane(settings: settings, sources: sources, artwork: artwork)
                         case .updates: UpdatePane(updates: updates)
                         default: QuotaPane(settings: settings)
                         }
@@ -202,9 +202,22 @@ private struct DaylightControls: View {
 
 private struct ReadoutPane: View {
     @ObservedObject var settings: StudioSettings
+    @ObservedObject var sources: ConnectionState
     let artwork: Artwork
 
     var body: some View {
+        SettingsGroup(title: "菜单栏显示") {
+            HStack(spacing: 12) {
+                Image(systemName: "cat.fill").foregroundStyle(Color.accentColor).frame(width: 25)
+                Text("猫头旁的读数").fontWeight(.semibold)
+                Spacer()
+                Picker("菜单栏显示", selection: $settings.menuReadout) {
+                    ForEach(MenuReadout.choices(sources.plan), id: \.self) { reading in
+                        Text(reading.title).tag(reading)
+                    }
+                }.labelsHidden().frame(width: 244)
+            }.padding(.vertical, 12)
+        }
         VStack(alignment: .leading, spacing: 9) {
             HStack {
                 Text("数据大屏").font(.system(size: 14, weight: .bold))

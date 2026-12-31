@@ -7,6 +7,29 @@ enum StudioBrand {
     static let title = name + " · 六号码头"
 }
 
+enum MenuReadout: Hashable {
+    case tasks
+    case speed(Platform?)
+
+    static func choices(_ plan: ConnectionPlan) -> [Self] {
+        [.tasks, .speed(nil)] + plan.platforms.map { .speed($0) }
+    }
+
+    var title: String {
+        switch self {
+        case .tasks: return "任务数"
+        case .speed(let platform): return "实时速度 · " + (platform?.displayName ?? "全部客户端")
+        }
+    }
+
+    var key: String {
+        switch self {
+        case .tasks: return "tasks"
+        case .speed(let platform): return platform?.rawValue ?? "total"
+        }
+    }
+}
+
 enum Target: Equatable {
     case background
     case clock, resetCard, resetPin

@@ -24,7 +24,7 @@ private final class DetailPanel: StudioPanel {
     let prefs: PreferenceStore
     let menu = NSMenu()
     private let contextMenu = NSMenu()
-    private var status: NSStatusItem!
+    private(set) var status: NSStatusItem!
     var island: NSPanel!
     var view: StudioView!
     var roster: NSPanel?
@@ -65,9 +65,16 @@ private final class DetailPanel: StudioPanel {
             self?.applyPreferences()
             self?.constrainAndSave()
         }
+        settings.onMenuReadoutChange = { [weak self] in
+            guard let self else { return }
+            self.updateStatus(self.scene.snapshot)
+        }
         selection.onChange = { [weak self] next in
             guard let self else { return }
             next.save(self.prefs)
+            if case .speed(let platform?) = self.settings.menuReadout, !next.enabled.contains(platform) {
+                self.settings.menuReadout = .speed(nil)
+            }
             self.monitor?.configure(next)
         }
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -284,9 +291,19 @@ private final class DetailPanel: StudioPanel {
         let w = snapshot.waiting
         let e = snapshot.count(.failure)
         let reminder = updates.availableVersion == nil ? "" : " ↑"
-        let title = reminder + (n > 0 ? " \(n)" : "") + (w > 0 ? " ?\(w)" : "") + (e > 0 ? " !\(e)" : "")
+        let reading: String
+        var value = "\(n) 工作中 · \(w) 待确认 · \(e) 异常"
+        switch settings.menuReadout {
+        case .tasks:
+            reading = n > 0 ? " \(n)" : ""
+        case .speed(let platform):
+            let speed = Display.speed(snapshot.shownRate(platform)) + " tok/s"
+            reading = " " + (platform.map { $0.badge + " " } ?? "") + speed
+            value = (platform?.displayName ?? "全部客户端") + " " + speed + " · " + value
+        }
+        let title = reminder + reading + (w > 0 ? " ?\(w)" : "") + (e > 0 ? " !\(e)" : "")
         if status.button?.title != title { status.button?.title = title }
-        let value = "\(n) 工作中 · \(w) 待确认 · \(e) 异常" + (updates.availableVersion.map { " · 可更新至 \($0)" } ?? "")
+        if let version = updates.availableVersion { value += " · 可更新至 \(version)" }
         let toolTip = StudioBrand.title + "　" + value
         if status.button?.toolTip != toolTip {
             status.button?.toolTip = toolTip
@@ -492,6 +509,11 @@ private final class DetailPanel: StudioPanel {
         let f = CGRect(x - w / 2, y - h / 2, w, h)
         panel.setFrame(clamped(f, screen), display: true)
     }
+    func menuWillOpen(_ menu: NSMenu) {
+        guard menu === self.menu, island.isVisible, island.level == .normal else { return }
+        island.orderFrontRegardless()
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let s = scene.snapshot
@@ -534,6 +556,10 @@ private final class DetailPanel: StudioPanel {
         for mode in EmployeeMode.allCases {
             item(mode.title, mode, on: settings.employeeMode == mode, in: employees)
         }
+        let readouts = submenu("菜单栏显示")
+        for reading in MenuReadout.choices(selection.plan) {
+            item(reading.title, reading, on: settings.menuReadout == reading, in: readouts)
+        }
         item("设置…", "settings", ",")
         item(updates.menuTitle, "update")
         if !updates.canCheck { menu.items.last?.action = nil }
@@ -542,6 +568,10 @@ private final class DetailPanel: StudioPanel {
     }
 
     @objc func handle(_ item: NSMenuItem) {
+        if let reading = item.representedObject as? MenuReadout {
+            settings.menuReadout = reading
+            return
+        }
         if let mode = item.representedObject as? EmployeeMode {
             settings.employeeMode = mode
             return

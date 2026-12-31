@@ -29,7 +29,7 @@ enum SettingsPage: String, CaseIterable {
     var height: CGFloat {
         switch self {
         case .studio: return 726
-        case .readouts: return 556
+        case .readouts: return 648
         case .quotas: return 502
         case .clients, .models: return 594
         case .updates: return 308
