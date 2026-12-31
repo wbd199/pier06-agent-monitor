@@ -513,7 +513,18 @@ extension Desktop {
             check(!view.showingTab && !view.pictureHover.enabled && island.ignoresMouseEvents, "穿透时保留小窗")
             click("locked")
             check(view.showingTab && view.pictureHover.enabled, "解除穿透恢复收纳")
+            view.pictureHover.setExpanded(true)
+            island.setFrameOrigin(CGPoint(x: area.minX + 8, y: island.frame.minY))
+            view.onMove?()
+            if let sign = view.transitionTab {
+                let target = island.convertToScreen(sign.convert(sign.bounds, to: nil))
+                check(target.minX == area.minX && target.size == PicturePlacement.tab
+                      && view.pictureZoom != nil && !view.animating, "松手后暂停场景，缩向贴边木牌")
+            } else {
+                check(false, "贴边收纳缺少过渡木牌")
+            }
             click("pictureInPicture")
+            check(view.transitionTab == nil && view.pictureZoom == nil, "切换模式时清除未完成的收纳动画")
 
             // 在屏幕坐标中核对放大的首帧和缩小的末帧，避免窗口回位掩盖动画偏移。
             let frame = island.frame

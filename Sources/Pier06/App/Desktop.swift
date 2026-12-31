@@ -132,7 +132,11 @@ private final class DetailPanel: StudioPanel {
         contextMenu.delegate = self
         contextMenu.allowsContextMenuPlugIns = false
         view.menu = contextMenu
-        island.contentView = view
+        // 过渡时木牌与工作室并排合成，木牌不随工作室一起缩放。
+        let content = NSView(frame: view.frame)
+        content.wantsLayer = true
+        content.addSubview(view)
+        island.contentView = content
         view.action = { [weak self] target in self?.act(target) }
         view.onMove = { [weak self] in self?.constrainAndSave(chosen: true) }
         view.pictureHover.onChange = { [weak self] expanded in self?.zoomPicture(expanded) }
@@ -386,9 +390,8 @@ private final class DetailPanel: StudioPanel {
             && (placement.isPictureInPicture || tab)
         if afterDrop && tab {
             view.pictureHover.reset(waitForExit: resting.contains(NSEvent.mouseLocation))
-            if placement.isPictureInPicture && !scene.layout.miniature {
-                scene.configure(options: scene.options, width: size, maxSize: placement.area.size)
-            }
+            zoomPicture(false)
+            return
         }
         displayPicture(at: view.pictureHover.expanded
             ? placement.expandedFrame(size: scene.layout.size) : resting)
@@ -418,13 +421,14 @@ private final class DetailPanel: StudioPanel {
             }
         } else {
             hideRoster()
-            view.syncBoards()
             view.animatePicture(from: small, expanding: false) { [weak self] in
                 guard let self else { return }
                 self.scene.configure(options: self.scene.options, width: self.size, maxSize: picture.area.size)
                 self.displayPicture(at: small)
+                if self.view.showingTab { self.view.checkPicturePointer() }
                 self.demand()
             }
+            view.syncBoards()
         }
         demand()
     }

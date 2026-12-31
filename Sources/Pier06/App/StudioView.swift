@@ -89,6 +89,8 @@ final class StudioView: NSView {
     let scene: Studio
     let pictureHover = PictureHover()
     var pictureZoom: UUID?
+    var transitionTab: EdgeTab?
+    private var closingToTab: Bool { transitionTab != nil && !pictureHover.expanded }
     private var edgeTab: EdgeTab?
     var showingTab: Bool { edgeTab != nil }
     private(set) var resetPanel: NSPanel?
@@ -139,9 +141,7 @@ final class StudioView: NSView {
         displayActive && window?.isVisible == true && window?.occlusionState.contains(.visible) == true
     }
 
-    var shouldAnimate: Bool {
-        visible && !scene.options.reduced && !showingTab
-    }
+    var shouldAnimate: Bool { visible && !scene.options.reduced && !showingTab && !closingToTab }
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
@@ -248,13 +248,14 @@ final class StudioView: NSView {
     }
     // 小窗挂在工作室上方，跟随拖动和层级。收起时移除，工作室本身不伸缩。
     func syncBoards() {
-        if !showingTab, let window, window.isVisible, scene.showsResets || scene.showsMonitor {
+        let open = !showingTab && !closingToTab
+        if open, let window, window.isVisible, scene.showsResets || scene.showsMonitor {
             scene.placeBoards(in: window.screen.map { convert(window.convertFromScreen($0.visibleFrame), from: nil) })
         }
-        resetPanel = sync(resetPanel, kind: .clock, visible: !showingTab && scene.showsResets)
-        monitorPanel = sync(monitorPanel, kind: .monitor, visible: !showingTab && scene.showsMonitor)
+        resetPanel = sync(resetPanel, kind: .clock, visible: open && scene.showsResets)
+        monitorPanel = sync(monitorPanel, kind: .monitor, visible: open && scene.showsMonitor)
         if let panel = detailPanel {
-            guard let window, window.isVisible, !showingTab, !scene.layout.miniature else {
+            guard let window, window.isVisible, open, !scene.layout.miniature else {
                 panel.close()
                 return
             }
@@ -353,6 +354,7 @@ final class StudioView: NSView {
     func scheduleAnimation() {
         tickTimer?.invalidate()
         tickTimer = nil
+        if closingToTab { return }
         if !visible || showingTab {
             scene.releaseDrawingCaches()
             edgeTab?.update(scene, visible: visible)
@@ -413,6 +415,10 @@ final class StudioView: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) {
+        if closingToTab {
+            checkPicturePointer()
+            return
+        }
         if start == nil { pictureHover.pointer(inside: true) }
         if showingTab || scene.layout.miniature {
             NSCursor.openHand.set()
@@ -432,10 +438,10 @@ final class StudioView: NSView {
     }
 
     override func mouseExited(with event: NSEvent) {
-        if pictureHover.expanded || showingTab { checkPicturePointer() }
+        if pictureHover.expanded || showingTab || closingToTab { checkPicturePointer() }
         else if start == nil { pictureHover.pointer(inside: false) }
         if let detailPanel, event.window === detailPanel { return }
-        if showingTab || scene.layout.miniature {
+        if showingTab || closingToTab || scene.layout.miniature {
             NSCursor.arrow.set()
             return
         }
@@ -496,6 +502,10 @@ final class StudioView: NSView {
 
     func checkPicturePointer(at mouse: CGPoint = NSEvent.mouseLocation) {
         guard pictureHover.enabled, start == nil, let window else { return }
+        if closingToTab, let tab = transitionTab {
+            pictureHover.pointer(inside: window.convertToScreen(tab.convert(tab.bounds, to: nil)).contains(mouse))
+            return
+        }
         let inside = window.frame.contains(mouse) || (window.childWindows ?? []).contains { panel in
             panel.isVisible && panel.frame.contains(mouse)
         }
