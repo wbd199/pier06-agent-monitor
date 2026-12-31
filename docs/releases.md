@@ -16,7 +16,7 @@
 
 ## 准备版本
 
-1. 在 [Info.plist](../Scripts/Info.plist) 更新三段版本号 `CFBundleShortVersionString`。Alpha 版增加正整数 `Pier06Alpha`，例如 1.1.0 和序号 1 生成 `v1.1.0-alpha.1`。正式版移除该键。两个渠道的 `CFBundleVersion` 共用严格递增的整数构建号，从 Alpha 到正式版也必须递增。运行[自动化测试和窗口自检](testing.md)。
+1. 在 [Info.plist](../Scripts/Info.plist) 更新三段版本号 `CFBundleShortVersionString`。Alpha 版增加正整数 `Pier06Alpha`，生成 `vX.Y.Z-alpha.N` 格式的标签。正式版移除该键。两个渠道的 `CFBundleVersion` 共用严格递增的整数构建号，从 Alpha 到正式版也必须递增。运行[自动化测试和窗口自检](testing.md)。
 2. 确认登录钥匙串里有与 `SUPublicEDKey` 配对的 [Sparkle 签名密钥](https://sparkle-project.org/documentation/)。账户名与应用标识 `local.pier06.studio` 一致。已有用户依赖这个公钥。请保管好原密钥，不要在每次发布时重新生成，也不要将私钥放进仓库或发布附件。
 3. 公开分发推荐使用 Developer ID Application 签名和 [Apple 公证](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)。准备好 `notarytool` 钥匙串配置后，将下面两个变量设成本机的身份和配置名称，然后打包。
 
@@ -48,8 +48,6 @@ dir="build/release/v$version"
 ```
 
 核对草稿中的三个附件和版本说明。Alpha 必须标记为 Pre-release，并保留当前 Latest。主线发布后运行 [publish-feed.sh](../Scripts/publish-feed.sh)，它会核对线上清单、签名、发布类型和构建号，随后仅推送 `updates` 分支。
-
-维护版 1.0.1 从 v1.0.0 单独构建，使用分段构建号 49.1。Sparkle 将它排在 1.0.0（49）和 1.1.0-alpha.1（50）之间。此版本仅更新 GitHub Latest，保留抢先体验渠道的构建 50，无需运行发布清单脚本。
 
 ```sh
 case "$version" in
