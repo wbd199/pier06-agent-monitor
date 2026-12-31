@@ -11,7 +11,7 @@ Pier 06 is a desktop monitor for AI agents on macOS. Sessions from Codex, Antigr
 
 ![Two agents meet at a table while a third works at the server racks](docs/images/Pier06.gif)
 
-[24-second tour](docs/images/Pier06-in-motion.mp4) · [Shift change](docs/images/Pier06-Shift.mp4) · [Nine model families](docs/images/Pier06-Crew.png) · [Desk animations](docs/images/Pier06-DeskActions.png)
+[24-second tour](docs/images/Pier06-in-motion.mp4) · [Shift change](docs/images/Pier06-Shift.mp4) · [Model Girls](docs/images/Pier06-Crew.png) · [Nine cat breeds and coat patterns](docs/images/Pier06-Cats.png) · [Desk animations](docs/images/Pier06-DeskActions.png)
 
 ## Features
 
@@ -25,8 +25,8 @@ Pier 06 is a desktop monitor for AI agents on macOS. Sessions from Codex, Antigr
 
 ![Hover to expand the miniature studio, move away to shrink it, then drag it to the right edge and hover over the wooden tab to reopen it](docs/images/Pier06-WindowModes.gif)
 
-- **[Picture in Picture](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.1/docs/usage.md#画中画)**. Right-click the studio and choose **画中画** to shrink it to a [192 × 128 point window](docs/images/Pier06-Picture.png). Hover or click to expand it. The studio stays open while you inspect sessions or usage and shrinks back when you move away.
-- **[Edge tab](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.1/docs/usage.md#贴边收纳)**. Right-click in either mode and enable **贴边收纳**. Release the studio at either edge of the screen to collapse it into a [wooden tab](docs/images/Pier06-EdgeTab.png). Scene animations pause while the tab shows active tasks, pending approvals, errors, and total output speed. Hover again or click to expand it. Drag it away from the edge to restore the window.
+- **[Picture in Picture](https://github.com/wbd199/pier06-agent-monitor/blob/v1.2.0/docs/usage.md#画中画)**. Right-click the studio and choose **Picture in Picture** to shrink it to a [192 × 128 point window](docs/images/Pier06-Picture.png). Hover or click to expand it to the same size as the regular window. The studio stays open while you inspect sessions or usage and shrinks back when you move away.
+- **[Edge tab](https://github.com/wbd199/pier06-agent-monitor/blob/v1.2.0/docs/usage.md#贴边收纳)**. Right-click in either mode and enable **Dock to Screen Edge**. Release the studio at either edge of the screen to collapse it into a [wooden tab](docs/images/Pier06-EdgeTab.png). Scene animations pause while the tab shows active tasks, pending approvals, errors, and total output speed. Hover again or click to expand it. Drag it away from the edge to restore the window.
 
 ## Gallery
 
@@ -34,11 +34,11 @@ Pier 06 is a desktop monitor for AI agents on macOS. Sessions from Codex, Antigr
 | :---: | :---: |
 | ![Sunset over the studio and the sea](docs/images/Pier06-Dusk.png) | ![The studio and pier lit up at night](docs/images/Pier06-Night.png) |
 
-Hover over the wall display at the top left, click **置顶** (Pin), then hover over the clock at the top right. You can now see live output speed, today's output, quota usage, and reset times together.
+Hover over the wall display at the top left, click **Pin**, then hover over the clock at the top right. You can now see live output speed, today's output, quota usage, and reset times together.
 
 [![Hovering over the wall display, pinning the output panel, and hovering over the clock to reveal quotas and reset times](docs/images/Pier06-Boards.gif)](docs/images/Pier06-Boards.png)
 
-The demo uses simulated sessions. [Session details](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.1/docs/images/Pier06-Members.png) · [Roster at night](docs/images/Pier06-Members-Night.png) · [Daily token usage](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.1/docs/images/Pier06-Today.png) · [Quotas and resets](docs/images/Pier06-Reset.png)
+The demo uses simulated sessions. [Session details](https://github.com/wbd199/pier06-agent-monitor/blob/v1.2.0/docs/images/Pier06-Members.png) · [Roster at night](docs/images/Pier06-Members-Night.png) · [Daily token usage](https://github.com/wbd199/pier06-agent-monitor/blob/v1.2.0/docs/images/Pier06-Today.png) · [Quotas and resets](docs/images/Pier06-Reset.png)
 
 ## Installation
 
@@ -49,9 +49,9 @@ Requires **macOS 14 or later** on Apple silicon or Intel.
 1. Download `Pier06-macOS.zip` from [GitHub Releases](https://github.com/wbd199/pier06-agent-monitor/releases/latest). The same page includes `SHA256SUMS.txt` for verification.
 2. Unzip the archive, drag `Pier 06.app` to Applications, and open it.
 
-**First launch.** Version 1.1.1 uses an ad hoc signature and has not been notarized by Apple. If macOS cannot verify the developer, check that you downloaded the ZIP from the official repository and verify its SHA-256 checksum. If you trust the app, follow [Apple’s instructions](https://support.apple.com/en-us/102445) to select **Open Anyway** in System Settings → Privacy & Security.
+**First launch.** Version 1.2.0 uses an ad hoc signature and has not been notarized by Apple. If macOS cannot verify the developer, check that you downloaded the ZIP from the official repository and verify its SHA-256 checksum. If you trust the app, follow [Apple’s instructions](https://support.apple.com/en-us/102445) to select **Open Anyway** in System Settings → Privacy & Security.
 
-Pier 06 checks for updates every six hours by default and asks before downloading. To check manually, right-click the studio and choose **检查更新…** (Check for Updates). Both the download link and the in-app updater follow the latest published release, which may be labeled Alpha or Beta.
+Pier 06 checks for updates every six hours by default and asks before downloading. To check manually, right-click the studio and choose **Check for Updates…**. Both the download link and the in-app updater follow the latest published release, which may be labeled Alpha or Beta.
 
 ### Build from source
 
@@ -64,17 +64,17 @@ PIER06_APP="/Applications/Pier 06.app" ./Scripts/package.sh &&
 
 ## Quick start
 
-**Language.** Version 1.1.1 uses Simplified Chinese. Builds from the current source follow macOS by default. Choose **Settings → Studio → Language** (设置 → 工作室 → 语言) to switch instantly between English, Simplified or Traditional Chinese, Japanese, Korean, French, German, Spanish, Italian, Brazilian Portuguese and Russian.
+**Language.** Pier 06 follows your preferred macOS language by default. Choose **Settings → Studio → Language** (设置 → 工作室 → 语言) to switch instantly between English, Simplified or Traditional Chinese, Japanese, Korean, French, German, Spanish, Italian, Brazilian Portuguese and Russian.
 
-**Character style.** In builds from the current source, choose **Settings → Models & Characters → Character Style** to switch between Model Girls and [Cats](docs/artwork.md#猫猫). Each of the nine model families has its own breed. Coat markings distinguish agents using the same model. Switching keeps seats and tasks in place.
+**Character style.** Choose **Settings → Models & Characters → Character Style** to switch between Model Girls and [Cats](docs/artwork.md#猫猫). Each of the nine model families has its own breed. Coat markings distinguish agents using the same model. Switching keeps seats and tasks in place.
 
-1. **Choose clients.** Click the anchor or readout in the menu bar and open **设置 → 客户端** (Settings → Clients). Codex and Antigravity are enabled by default. Filter models under **模型与角色** (Models & Characters).
+1. **Choose clients.** Click the anchor or readout in the menu bar and open **Settings → Clients**. Codex and Antigravity are enabled by default. Filter models under **Models & Characters**.
 2. **Start a task** in an enabled client on your Mac. A green light means the agent is working, a yellow question mark means it needs approval, and a red exclamation mark means the task failed. Click a character or desk plaque for details.
-3. **Choose a view.** Right-click the studio and open **员工分组** (Group Members) to switch between session, project, and client. Click the anchor on the front of the pier to see the full roster.
+3. **Choose a view.** Right-click the studio and open **Group Members** to switch between session, project, and client. Click the anchor on the front of the pier to see the full roster.
 
-To launch Pier 06 when you sign in to your Mac, enable **登录时自动启动** under **设置 → 工作室 → 启动与窗口** (Settings → Studio → Startup & Window). It is off by default.
+To launch Pier 06 when you sign in to your Mac, enable **Launch at Login** under **Settings → Studio → Startup & Window**. It is off by default.
 
-**Empty desks?** Pier 06 can only display sessions that a client records locally. In **设置 → 客户端**, check the [session directory and read status](docs/clients.md#读取状态), then make sure the model is selected.
+**Empty desks?** Pier 06 can only display sessions that a client records locally. In **Settings → Clients**, check the [session directory and read status](docs/clients.md#读取状态), then make sure the model is selected.
 
 ## Supported clients
 
@@ -88,14 +88,14 @@ Pier 06 supports 14 sources. Claude Code and Claude Desktop share one entry. Ava
 ## Data and privacy
 
 - **Read-only monitoring.** Pier 06 parses session records on your Mac. Records can contain messages and tool data. Pier 06 keeps no separate copies of raw logs or session titles. It cannot reply, approve actions, or interrupt tasks.
-- **Network and location.** Update checks fetch a signed feed from GitHub without sending sessions, project names, or usage data. The Antigravity CLI may contact its service through your signed-in account to retrieve quotas. Only **跟随所在地** (Current Location) requests approximate location access.
-- **Screen sharing.** Under **设置 → 工作室** (Settings → Studio), enable **隐藏项目名、成员名和会话标题** to hide project names, member names, and session titles. This also hides local session paths in Settings.
+- **Network and location.** Update checks fetch a signed feed from GitHub without sending sessions, project names, or usage data. The Antigravity CLI may contact its service through your signed-in account to retrieve quotas. Only **Current Location** requests approximate location access.
+- **Screen sharing.** In **Settings → Studio**, turn on **Hide Project Names, Member Names and Session Titles**. This also hides local session paths in Settings.
 
 ## Documentation
 
 The detailed guides are in Chinese.
 
-[User guide](https://github.com/wbd199/pier06-agent-monitor/blob/v1.1.1/docs/usage.md) · [Clients and data](docs/clients.md) · [Artwork and characters](docs/artwork.md)
+[User guide](https://github.com/wbd199/pier06-agent-monitor/blob/v1.2.0/docs/usage.md) · [Clients and data](docs/clients.md) · [Artwork and characters](docs/artwork.md)
 
 [Architecture](docs/architecture.md) · [Building and testing](docs/testing.md) · [Release process](docs/releases.md) · [Release notes](https://github.com/wbd199/pier06-agent-monitor/releases)
 
