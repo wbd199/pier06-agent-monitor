@@ -1,5 +1,6 @@
 import AppKit
 import Pier06Core
+import ServiceManagement
 import SwiftUI
 
 /// 不激活应用的面板只在用户点击时前移，保持普通层级和其他应用的键盘焦点。
@@ -14,8 +15,8 @@ private class StudioPanel: NSPanel {
 
 private final class DetailPanel: StudioPanel {
     override var canBecomeKey: Bool { true }
-    override func cancelOperation(_ sender: Any?) { orderOut(nil) }
-    override func performClose(_ sender: Any?) { orderOut(nil) }
+    override func cancelOperation(_ sender: Any?) { close() }
+    override func performClose(_ sender: Any?) { close() }
 }
 
 @MainActor final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
@@ -30,7 +31,7 @@ private final class DetailPanel: StudioPanel {
     var roster: NSPanel?
     private(set) var settingsPanel: SettingsPanel?
     let settings: StudioSettings
-    let updates: AppUpdates
+    let updates = AppUpdates()
     let selection: ConnectionState
     private var monitor: Monitor?
     private var clock: Timer?
@@ -53,9 +54,8 @@ private final class DetailPanel: StudioPanel {
         selection = ConnectionState(plan: plan, preview: verify)
         self.verify = verify
         prefs = verify ? MemoryPreferences() : UserDefaults.standard
-        updates = AppUpdates(prefs)
         let preview = verify ? Daylight(prefs, locator: { nil }, clock: { Sample().date }) : nil
-        settings = StudioSettings(prefs, daylight: preview)
+        settings = StudioSettings(prefs, daylight: preview, loginService: verify ? nil : SMAppService.mainApp)
         super.init()
     }
 
@@ -250,7 +250,7 @@ private final class DetailPanel: StudioPanel {
     private func demand() {
         guard let monitor, view != nil else { return }
         let onDesktop =
-            scene.showsResets && !scene.snapshot.feeds.isEmpty && island.isVisible
+            !view.showingTab && scene.showsResets && !scene.snapshot.feeds.isEmpty && island.isVisible
             && (island.occlusionState.contains(.visible) || view.resetPanel?.occlusionState.contains(.visible) == true)
             && (scene.visibleLimits.contains { $0.platform == .antigravity } || hasAntigravitySelection)
         let inSettings = settingsPanel?.isVisible == true && settingsPanel?.page == .quotas
@@ -282,7 +282,6 @@ private final class DetailPanel: StudioPanel {
             settings.refresh(scene)
         }
         updateStatus(snapshot)
-        if picture == nil && scene.layout.size != island.frame.size { fit(screen: island.screen ?? savedScreen()) }
         if roster?.isVisible == true { directory.update(scene) }
         if !verify { saveSeating() }
         demand()
@@ -369,17 +368,6 @@ private final class DetailPanel: StudioPanel {
         rect.origin.y = max(area.minY, min(rect.minY, area.maxY - rect.height)).rounded()
         return rect
     }
-    private func fit(screen: NSScreen) {
-        let old = island.frame
-        let new = scene.layout.size
-        let proposed = CGRect(old.maxX - new.width, old.minY, new.width, new.height)
-        let safe = clamped(proposed, screen)
-        if safe != old {
-            island.setFrame(safe, display: true)
-            view.repaint(background: true)
-        }
-        view.syncBoards()
-    }
     private func restoreFrame(on screen: NSScreen) {
         view.cancelPictureZoom()
         view.pictureHover.reset()
@@ -387,8 +375,16 @@ private final class DetailPanel: StudioPanel {
         scene.hover = .background
         scene.configure(options: DisplayOptions(prefs), width: size, maxSize: screen.visibleFrame.size)
         let frame = initialFrame(screen, size: scene.layout.size)
-        picture = settings.pictureInPicture ? PicturePlacement(home: frame, area: screen.visibleFrame) : nil
-        displayPicture(at: picture.map { restingFrame($0) } ?? frame)
+        placeWindow(PicturePlacement(home: frame, area: screen.visibleFrame))
+    }
+
+    private func placeWindow(_ placement: PicturePlacement) {
+        picture = placement
+        let resting = restingFrame(placement)
+        view.pictureHover.enabled = !island.ignoresMouseEvents
+            && (placement.isPictureInPicture || resting.size == PicturePlacement.tab)
+        displayPicture(at: view.pictureHover.expanded
+            ? placement.expandedFrame(size: scene.layout.size) : resting)
     }
 
     private func restingFrame(_ placement: PicturePlacement) -> CGRect {
@@ -403,19 +399,20 @@ private final class DetailPanel: StudioPanel {
 
     private func zoomPicture(_ expand: Bool) {
         guard let picture else { return }
-        let small = restingFrame(picture)
+        let small = expand && view.pictureZoom == nil ? island.frame : restingFrame(picture)
         scene.pointer = nil
         scene.hover = .background
         if expand {
             scene.configure(options: scene.options, width: size, maxSize: picture.area.size)
             let large = picture.expandedFrame(size: scene.layout.size)
             displayPicture(at: large)
-            view.animatePicture(from: small, to: large, expanding: true) { [weak self] in
+            view.animatePicture(from: small, expanding: true) { [weak self] in
                 self?.view.checkPicturePointer()
             }
         } else {
+            hideRoster()
             view.syncBoards()
-            view.animatePicture(from: small, to: island.frame, expanding: false) { [weak self] in
+            view.animatePicture(from: small, expanding: false) { [weak self] in
                 guard let self else { return }
                 self.scene.configure(options: self.scene.options, width: self.size, maxSize: picture.area.size)
                 self.displayPicture(at: small)
@@ -427,15 +424,14 @@ private final class DetailPanel: StudioPanel {
 
     private func constrainAndSave(chosen: Bool = false) {
         let screen = island.screen ?? savedScreen()
-        if picture != nil {
-            if chosen {
-                view.cancelPictureZoom()
-                picture = PicturePlacement(dropped: island.frame, area: screen.visibleFrame)
-                applyPreferences()
-            }
-        } else {
+        if chosen {
+            view.cancelPictureZoom()
+            scene.pointer = nil
+            scene.hover = .background
             scene.configure(options: scene.options, width: size, maxSize: screen.visibleFrame.size)
-            fit(screen: screen)
+            let homeSize = settings.pictureInPicture ? PicturePlacement.size : scene.layout.size
+            placeWindow(PicturePlacement(dropped: island.frame, area: screen.visibleFrame, homeSize: homeSize))
+            demand()
         }
         let key = screen.studioDisplayKey
         let home = picture?.home ?? island.frame
@@ -451,7 +447,7 @@ private final class DetailPanel: StudioPanel {
         }
     }
     func applyPreferences() {
-        let switched = settings.pictureInPicture != (picture != nil)
+        let switched = settings.pictureInPicture != picture?.isPictureInPicture
         if switched { loadPositions() }
         let screen = switched ? savedScreen() : island.screen ?? savedScreen()
         let pinned = settings.flag(.pinned).wrappedValue
@@ -463,29 +459,24 @@ private final class DetailPanel: StudioPanel {
         // 唤醒和无关设置也会经过这里，避免重新排序已被其他应用遮住的窗口。
         if island.collectionBehavior != behavior { island.collectionBehavior = behavior }
         if island.level != level { island.level = level }
-        if let roster, roster.level != level { roster.level = level }
-        if let settingsPanel, settingsPanel.level != level {
-            settingsPanel.level = level
-            if settingsPanel.isVisible { settingsPanel.orderFrontRegardless() }
-        }
         if settingsPanel != nil { selection.concealed = prefs.bool(forKey: "hiddenNames") }
         island.ignoresMouseEvents = settings.flag(.locked).wrappedValue
-        view.pictureHover.enabled = settings.pictureInPicture && !island.ignoresMouseEvents
+        if island.ignoresMouseEvents { view.pictureHover.enabled = false }
         view.cancelPictureZoom()
         scene.hover = .background
         scene.pointer = nil
         let previousMode = scene.options.employeeMode
-        if switched {
-            restoreFrame(on: screen)
-        } else {
+        if let picture, !switched {
             scene.configure(options: DisplayOptions(prefs), width: size, maxSize: screen.visibleFrame.size)
-            if let picture {
-                displayPicture(at: view.pictureHover.expanded
-                    ? picture.expandedFrame(size: scene.layout.size) : restingFrame(picture))
-            } else {
-                fit(screen: screen)
-                view.scheduleAnimation()
+            var home = picture.home
+            if !picture.isPictureInPicture && home.size != scene.layout.size {
+                let new = scene.layout.size
+                let x = home.minX == screen.visibleFrame.minX ? home.minX : home.maxX - new.width
+                home = clamped(CGRect(x, home.minY, new.width, new.height), screen)
             }
+            placeWindow(PicturePlacement(home: home, area: screen.visibleFrame))
+        } else {
+            restoreFrame(on: screen)
         }
         if previousMode != scene.options.employeeMode && !verify { saveSeating() }
         directory.update(scene)
@@ -523,7 +514,6 @@ private final class DetailPanel: StudioPanel {
             let panel = SettingsPanel(settings: settings, sources: selection, artwork: scene.daylight, updates: updates)
             panel.delegate = self
             panel.onPageChange = { [weak self] in self?.demand() }
-            panel.level = island.level
             panel.fit(on: island.screen ?? savedScreen(), center: true)
             settingsPanel = panel
             selection.panel = panel
@@ -534,6 +524,12 @@ private final class DetailPanel: StudioPanel {
     }
 
     func windowWillClose(_ notification: Notification) {
+        if let roster, notification.object as? NSWindow === roster {
+            view.detailPanel = nil
+            roster.parent?.removeChildWindow(roster)
+            if view.pictureHover.expanded { view.checkPicturePointer() }
+            return
+        }
         guard let settingsPanel, notification.object as? NSWindow === settingsPanel else { return }
         self.settingsPanel = nil
         selection.panel = nil
@@ -541,32 +537,44 @@ private final class DetailPanel: StudioPanel {
     }
 
     private func showRoster(member: String? = nil, filter: MemberFilter = .all, today: Bool = false) {
+        // 菜单也可打开详情，先恢复它所依附的工作室。
+        if !island.isVisible {
+            island.orderFrontRegardless()
+            view.scheduleAnimation()
+        }
+        if view.showingTab || scene.layout.miniature { view.pictureHover.setExpanded(true) }
         directory.update(scene)
         if roster == nil {
             let panel = DetailPanel(
                 contentRect: CGRect(0, 0, 478, 360), styleMask: [.borderless, .nonactivatingPanel],
                 backing: .buffered, defer: false)
             panel.title = StudioBrand.name
-            panel.level = island.level
             panel.isOpaque = false
             panel.backgroundColor = .clear
             panel.hasShadow = true
             panel.hidesOnDeactivate = false
             panel.isReleasedWhenClosed = false
-            panel.isMovableByWindowBackground = true
-            panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-            panel.contentView = NSHostingView(rootView: Roster(model: directory))
+            panel.isMovable = false
+            let content = NSHostingView(rootView: Roster(model: directory))
+            content.sizingOptions = []
+            content.addTrackingArea(NSTrackingArea(rect: .zero,
+                options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited], owner: view, userInfo: nil))
+            panel.contentView = content
             panel.delegate = self
             roster = panel
         }
+        view.detailPanel = roster
         directory.select(member, filter: filter, today: today)
+        guard roster?.parent === island else { return }
         roster?.makeKeyAndOrderFront(nil)
         // 未激活的菜单栏应用仅用 makeKeyAndOrderFront 可能排在当前应用后面。
         roster?.orderFrontRegardless()
+        if view.pictureHover.expanded { view.checkPicturePointer() }
         demand()
     }
     func hideRoster() {
-        roster?.orderOut(nil)
+        guard view.detailPanel != nil else { return }
+        roster?.close()
         demand()
     }
     private func resizeRoster() {
@@ -585,10 +593,8 @@ private final class DetailPanel: StudioPanel {
         }
         let w = min(screen.visibleFrame.width, directory.showingToday ? 504 : 478)
         let h = min(screen.visibleFrame.height - 24, height)
-        let x = island.isVisible ? island.frame.midX : screen.visibleFrame.midX
-        let y = island.isVisible ? island.frame.midY : screen.visibleFrame.midY
-        let f = CGRect(x - w / 2, y - h / 2, w, h)
-        panel.setFrame(clamped(f, screen), display: true)
+        panel.setContentSize(CGSize(width: w, height: h))
+        view.syncBoards()
     }
     func menuWillOpen(_ menu: NSMenu) {
         view.pictureHover.suspended = true
@@ -630,6 +636,7 @@ private final class DetailPanel: StudioPanel {
         item(island.isVisible ? "隐藏工作室" : "显示工作室", "visible")
         item("移到当前屏幕右下角", "move")
         item("画中画", "pictureInPicture", on: settings.pictureInPicture)
+        item("贴边收纳", "hideAtEdge", on: settings.flag(.hideAtEdge).wrappedValue)
         item("始终置顶", "pinned", on: settings.flag(.pinned).wrappedValue)
         item("点击穿透并锁定位置", "locked", on: settings.flag(.locked).wrappedValue)
         menu.addItem(.separator())
@@ -685,7 +692,7 @@ private final class DetailPanel: StudioPanel {
             island.orderFrontRegardless()
             return
         case "visible":
-            if picture != nil { restoreFrame(on: island.screen ?? savedScreen()) }
+            if view.pictureHover.enabled { restoreFrame(on: island.screen ?? savedScreen()) }
             if island.isVisible { island.orderOut(nil) } else { island.orderFrontRegardless() }
             view.scheduleAnimation()
             demand()
@@ -720,6 +727,7 @@ private final class DetailPanel: StudioPanel {
             NSApp.terminate(nil)
             return
         case "pictureInPicture": settings.flag(.pictureInPicture).wrappedValue.toggle()
+        case "hideAtEdge": settings.flag(.hideAtEdge).wrappedValue.toggle()
         case "pinned": settings.flag(.pinned).wrappedValue.toggle()
         case "menuIcon": settings.flag(.showMenuIcon).wrappedValue.toggle()
         case "speedUnit": settings.flag(.showSpeedUnit).wrappedValue.toggle()

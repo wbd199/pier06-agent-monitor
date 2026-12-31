@@ -1,10 +1,49 @@
 import AppKit
 import Pier06Core
+import ServiceManagement
 import XCTest
 
 @testable import Pier06
 
 @MainActor final class SettingsTests: XCTestCase {
+    private final class LoginStub: LoginService {
+        var status: SMAppService.Status = .notRegistered
+        var onRegister: SMAppService.Status = .enabled
+        var denyRemoval = false
+
+        func register() { status = onRegister }
+        func unregister() throws {
+            if denyRemoval { throw CocoaError(.fileWriteNoPermission) }
+            status = .notRegistered
+        }
+    }
+
+    func testLoginItemFollowsSystemSettingsWithoutChangingRegistrationOnOpen() {
+        let service = LoginStub()
+        let item = LoginItem(service: service)
+        item.refresh()
+        XCTAssertEqual(service.status, .notRegistered)
+        item.setEnabled(true)
+        XCTAssertEqual(item.status, .enabled)
+        service.denyRemoval = true
+        item.setEnabled(false)
+        XCTAssertEqual(item.status, .enabled)
+        XCTAssertNotNil(item.failure)
+        service.denyRemoval = false
+        item.setEnabled(false)
+        XCTAssertEqual(service.status, .notRegistered)
+        XCTAssertNil(item.failure)
+        service.onRegister = .requiresApproval
+        item.setEnabled(true)
+        XCTAssertEqual(item.status, .requiresApproval)
+        service.status = .enabled
+        item.refresh()
+        XCTAssertEqual(item.status, .enabled)
+        service.status = .notRegistered
+        item.refresh()
+        XCTAssertEqual(item.status, .notRegistered)
+    }
+
     func testAntigravityStatusCombinesEntrancesInSettingsAndMonitor() {
         let state = ConnectionState(plan: ConnectionPlan())
         XCTAssertEqual(state.status(.antigravity).0, "检测中")

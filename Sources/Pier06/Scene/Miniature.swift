@@ -56,15 +56,18 @@ extension Studio {
 final class EdgeTab: NSView {
     private let signal = CALayer()
     private var counts = [Int]()
+    private var speed = "--"
     private var night = false
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     func update(_ scene: Studio, visible: Bool) {
         let next = [scene.snapshot.running, scene.snapshot.waiting, scene.snapshot.count(.failure)]
+        let rate = Display.speed(scene.snapshot.shownRate())
         let dim = scene.lighting.night > 0.5
-        if counts != next || dim != night {
+        if counts != next || dim != night || speed != rate {
             counts = next
+            speed = rate
             night = dim
             needsDisplay = true
         }
@@ -109,5 +112,11 @@ final class EdgeTab: NSView {
             text(icon + " " + value, x: 18, y: CGFloat(39 + 26 * i), width: 30,
                  size: value.count > 2 ? 9 : 11, weight: .heavy, ink: inks[i], digits: true)
         }
+        let screen = CGRect(4, 100, 28, 24)
+        rounded(screen, 4, 0x48291f)
+        rounded(screen.inset(1), 3, night ? 0x102532 : 0x10363c)
+        text(speed, x: screen.midX, y: 107.5, width: 26, size: speed.count <= 3 ? 11 : (speed.count == 4 ? 9 : 8),
+             weight: .bold, ink: WallDisplay.mint, digits: true)
+        text("tok/s", x: screen.midX, y: 118, width: 26, size: 8, weight: .semibold, ink: 0xbde4df)
     }
 }

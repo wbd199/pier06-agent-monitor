@@ -45,32 +45,17 @@ final class UpdateTests: XCTestCase {
         XCTAssertEqual(info["SUEnableSystemProfiling"] as? Bool, false)
     }
 
-    @MainActor func testChannelOptInPersistsAndCanBeRevoked() throws {
-        let info = try configuration()
-        let prefs = MemoryPreferences()
-        let updates = AppUpdates(prefs)
-        XCTAssertEqual(updates.channel, .stable)
-        XCTAssertTrue(updates.channel.allowedChannels.isEmpty)
-        XCTAssertNil(updates.channel.feedOverride(in: info))
-        updates.setChannel(.preview)
-        let relaunched = AppUpdates(prefs)
-        XCTAssertEqual(relaunched.channel.allowedChannels, ["alpha"])
-        let url = try XCTUnwrap(relaunched.channel.feedOverride(in: info))
-        XCTAssertTrue(url.hasPrefix("https://raw.githubusercontent.com/"))
-        XCTAssertTrue(url.hasSuffix("/updates/appcast.xml"))
-        relaunched.setChannel(.stable)
-        XCTAssertEqual(AppUpdates(prefs).channel, .stable)
-    }
-
-    func testAlphaVersionIncludesSequenceAndBuild() {
+    func testVersionIncludesPrereleaseStageAndBuild() {
         var info: [String: Any] = ["CFBundleShortVersionString": "1.1.0", "CFBundleVersion": "50"]
         XCTAssertEqual(AppUpdates.version(in: info), "1.1.0 (50)")
-        info["Pier06Alpha"] = 1
+        info["Pier06Prerelease"] = "alpha.1"
         XCTAssertEqual(AppUpdates.version(in: info), "1.1.0-alpha.1 (50)")
+        info["Pier06Prerelease"] = "beta.2"
+        XCTAssertEqual(AppUpdates.version(in: info), "1.1.0-beta.2 (50)")
     }
 
     @MainActor func testUnitTestsDoNotStartUpdater() {
-        let updates = AppUpdates(MemoryPreferences())
+        let updates = AppUpdates()
         updates.start()
         XCTAssertFalse(updates.enabled)
         XCTAssertFalse(updates.canCheck)

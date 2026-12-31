@@ -437,6 +437,26 @@ extension Desktop {
             menuDidClose(menu)
             let normal = island.frame
             let seats = scene.seating.seats
+            let area = island.screen!.visibleFrame
+            island.setFrameOrigin(CGPoint(x: area.maxX - normal.width - 3, y: normal.minY))
+            view.onMove?()
+            let docked = island.frame
+            check(!view.showingTab && !view.pictureHover.enabled && docked.maxX == area.maxX, "默认只贴边不收纳")
+            click("monitorPin")
+            contextClick("hideAtEdge")
+            let normalTab = island.frame
+            check(view.showingTab && normalTab.maxX == area.maxX && !view.animating && view.monitorPanel == nil,
+                  "普通模式收起并隐藏浮窗")
+            view.pictureHover.setExpanded(true)
+            check(island.frame == docked && view.monitorPanel != nil, "普通模式展开至原始尺寸")
+            view.pictureHover.setExpanded(false)
+            check(island.frame == normalTab, "普通模式回到木牌")
+            click("monitorPin")
+            click("hideAtEdge")
+            check(!view.showingTab && island.frame == docked, "关闭收纳还原普通窗口")
+            island.setFrameOrigin(normal.origin)
+            view.onMove?()
+            let restored = island.frame
             contextClick("pictureInPicture")
             let mini = island.frame
             check(mini.size == PicturePlacement.size && scene.layout.miniature && island.level == .floating,
@@ -454,12 +474,25 @@ extension Desktop {
             check(scene.layout.room.width == 624 && scene.seating.seats == seats, "展开尺寸与工位")
             view.pictureHover.setExpanded(false)
             check(island.frame == mini, "画中画缩回原位")
-            let area = island.screen!.visibleFrame
             island.setFrameOrigin(CGPoint(x: area.minX + 2, y: mini.minY))
             view.onMove?()
+            check(!view.showingTab && island.frame.minX == area.minX, "画中画沿用关闭的收纳开关")
+            click("hideAtEdge")
             let tab = island.frame
             check(view.showingTab && !view.animating && tab.minX == area.minX, "贴边收纳")
             save(island, as: "edge-tab")
+            let original = scene.snapshot
+            var faster = original
+            faster.metrics.speeds[.codex] = Rate(1234)
+            let sign = view.subviews.first { $0 is EdgeTab }?.layer
+            sign?.displayIfNeeded()
+            view.receive(faster, at: scene.now)
+            check(sign?.needsDisplay() == true && !view.animating, "只更新速度时重绘木牌")
+            save(island, as: "edge-tab-fast")
+            sign?.displayIfNeeded()
+            view.receive(faster, at: scene.now)
+            check(sign?.needsDisplay() == false && !view.animating, "相同读数不重绘木牌")
+            view.receive(original, at: scene.now)
             view.pictureHover.setExpanded(true)
             check(!view.showingTab && island.frame.contains(tab), "从侧边木牌直接展开")
             view.pictureHover.setExpanded(false)
@@ -467,7 +500,7 @@ extension Desktop {
             settings.flag(.hideAtEdge).wrappedValue = false
             check(!view.showingTab && island.frame.size == mini.size, "关闭收纳仍然吸附")
             click("pictureInPicture")
-            check(island.frame == normal && island.level == .normal && settings.width == 624, "恢复普通窗口")
+            check(island.frame == restored && island.level == .normal && settings.width == 624, "恢复普通窗口")
             click("pictureInPicture")
             check(island.frame.minX == area.minX && island.level == .floating && settings.width == 624, "记住小窗位置")
             settings.flag(.hideAtEdge).wrappedValue = true
@@ -478,6 +511,34 @@ extension Desktop {
             click("locked")
             check(view.showingTab && view.pictureHover.enabled, "解除穿透恢复收纳")
             click("pictureInPicture")
+
+            // 在屏幕坐标中核对放大的首帧和缩小的末帧，避免窗口回位掩盖动画偏移。
+            let frame = island.frame
+            let size = PicturePlacement.size
+            for x in [frame.minX, frame.maxX - size.width] {
+                for y in [frame.minY, frame.maxY - size.height] {
+                    let small = CGRect(origin: CGPoint(x: x, y: y), size: size)
+                    for expanding in [true, false] {
+                        view.animatePicture(from: small, expanding: expanding) {}
+                        defer { view.cancelPictureZoom() }
+                        guard let layer = view.layer, let parent = view.superview,
+                              let zoom = layer.animation(forKey: "pictureZoom") as? CABasicAnimation,
+                              let value = (expanding ? zoom.fromValue : zoom.toValue) as? NSValue else {
+                            check(false, "缺少画中画缩放动画")
+                            return
+                        }
+                        let probe = CALayer()
+                        probe.bounds = layer.bounds
+                        probe.anchorPoint = layer.anchorPoint
+                        probe.position = layer.position
+                        probe.transform = value.caTransform3DValue
+                        let actual = island.convertToScreen(parent.convert(probe.frame, to: nil))
+                        check(abs(actual.midX - small.midX) < 0.01 && abs(actual.midY - small.midY) < 0.01
+                              && abs(actual.width - small.width) < 0.01 && abs(actual.height - small.height) < 0.01,
+                              "画中画缩放端点应与小窗重合")
+                    }
+                }
+            }
         }
         verifyPicture()
         click("visible")
@@ -541,9 +602,19 @@ extension Desktop {
             check(scene.seating.seats == seats && scene.actors.count == 6, "还原会话工位")
         }
         verifyEmployees()
+        func detailCentered() -> Bool {
+            guard let frame = roster?.frame else { return false }
+            return abs(frame.midX - island.frame.midX) <= 0.5 && abs(frame.midY - island.frame.midY) <= 0.5
+        }
         peer.orderFrontRegardless()
         act(.seat(1))
         check(roster?.isVisible == true && directory.selected == scene.seating.seats[1], "成员详情")
+        check(roster?.parent === island && roster?.isMovable == false, "成员详情依附工作室")
+        check(detailCentered(), "成员详情在工作室内居中")
+        let original = island.frame, popup = roster!.frame
+        island.setFrameOrigin(original.offsetBy(dx: -15, dy: 6).origin)
+        check(roster?.frame == popup.offsetBy(dx: -15, dy: 6), "成员详情随工作室拖动")
+        island.setFrameOrigin(original.origin)
         check(roster?.level == .normal && inFront(roster!, of: peer), "主动打开详情时前移")
         peer.orderFrontRegardless()
         check(inFront(peer, of: roster!), "普通窗口可覆盖详情")
@@ -552,12 +623,21 @@ extension Desktop {
         check(roster?.level == .floating, "打开的详情跟随置顶")
         click("pinned")
         check(roster?.level == .normal, "打开的详情取消置顶")
+        click("locked")
+        check(roster?.ignoresMouseEvents == true, "详情跟随点击穿透")
+        click("locked")
+        check(roster?.ignoresMouseEvents == false, "详情解除点击穿透")
+        click("visible")
+        check(roster?.isVisible == false && roster?.parent == nil, "隐藏工作室时收起详情")
+        click("visible")
+        act(.seat(1))
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
             save(self.roster, as: "roster")
             self.act(.members(.waiting))
             check(self.directory.filter == .waiting && self.directory.rows.count == 1, "待确认筛选")
             self.act(.members(.all))
             check(self.directory.selected == nil && !self.directory.includeOffDuty, "成员列表")
+            check(detailCentered(), "成员列表在工作室内居中")
             let screen = scene.layout.wall
             scene.hover = .monitor
             self.view.repaint()
@@ -574,7 +654,8 @@ extension Desktop {
             self.view.repaint()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                 let counts = self.directory.snapshot.shownUsage()
-                check(self.directory.showingToday, "今日输出直接打开用量")
+                check(self.directory.showingToday && self.roster?.parent === self.island, "今日用量依附工作室")
+                check(detailCentered(), "今日用量在工作室内居中")
                 check(counts?.output.value == self.directory.snapshot.shownOutput()
                     && counts?.input.value == 270_800 && counts?.total.value == 289_400
                     && counts?.cacheRead.value == 198_400 && counts?.reasoning.value == 7_006,
@@ -582,23 +663,34 @@ extension Desktop {
                 save(self.roster, as: "today")
                 self.hideRoster()
                 check(self.roster?.isVisible == false, "关闭详情")
+                click("pinned")
                 contextClick("settings")
                 guard let panel = self.settingsPanel else { check(false, "打开设置"); return }
+                check(self.island.level == .floating && panel.level == .normal, "工作室置顶时设置仍是普通窗口")
+                peer.setFrame(panel.frame, display: false)
+                peer.orderFrontRegardless()
+                check(inFront(peer, of: panel), "普通窗口可以覆盖设置")
+                click("pinned")
+                check(inFront(peer, of: panel), "取消置顶不前移设置")
                 let appearances: [NSAppearance.Name] = [.aqua, .darkAqua]
                 check(panel.appearance == nil && panel.effectiveAppearance.bestMatch(from: appearances)
                       == NSApp.effectiveAppearance.bestMatch(from: appearances), "设置跟随系统外观")
                 check(panel.isVisible && panel.page == .studio && self.selection.plan == ConnectionPlan(), "默认工作室设置")
                 click("settings")
-                check(self.settingsPanel === panel, "两处菜单复用一个设置窗口")
+                check(self.settingsPanel === panel && inFront(panel, of: peer), "主动打开设置时复用窗口并前移")
+                peer.orderOut(nil)
                 check(panel.toolbar?.items.count == SettingsPage.allCases.count, "原生设置工具栏标签")
                 contextClick("locked")
                 check(self.settings.flag(.locked).wrappedValue && self.island.ignoresMouseEvents, "穿透时可访问设置")
                 self.settings.flag(.locked).wrappedValue = false
                 check(!self.island.ignoresMouseEvents, "从设置解除穿透")
+                peer.orderFrontRegardless()
                 self.settings.flag(.pinned).wrappedValue = true
                 self.menuNeedsUpdate(self.menu)
                 check(self.menu.items.first { $0.representedObject as? String == "pinned" }?.state == .on
-                      && panel.level == .floating, "设置同步菜单与窗口层级")
+                      && self.island.level == .floating && panel.level == .normal && inFront(peer, of: panel),
+                      "工作室置顶不改变设置的层级和前后顺序")
+                peer.orderOut(nil)
                 click("pinned")
                 check(!self.settings.flag(.pinned).wrappedValue && panel.level == .normal, "菜单同步设置")
                 let pages: [(SettingsPage, String)] = [
@@ -621,17 +713,36 @@ extension Desktop {
                         check(self.status.button?.image == nil && self.status.button?.title == "0", "空闲时保留菜单入口")
                         self.menuDidClose(self.menu)
                         click("pictureInPicture")
+                        self.settings.width = 480
                         let home = self.island.frame
                         self.view.pictureHover.setExpanded(true)
                         check(self.view.pictureZoom != nil && !self.view.showingTab, "从木牌展开动画")
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                             check(self.view.pictureZoom == nil && self.view.pictureHover.expanded, "展开动画结束")
-                            self.view.pictureHover.setExpanded(false)
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                                check(self.island.frame == home && self.view.showingTab && !self.view.animating,
-                                      "缩回原位并暂停绘制")
-                                print("OK · 窗口、画中画、角色、大小与图钉快捷菜单、系统外观、六页设置、额度、今日用量、独立开关、成员详情、接入、偏好保存")
-                                NSApp.terminate(nil)
+                            click("list")
+                            guard let detail = self.roster, detail.parent === self.island else {
+                                check(false, "展开画中画后打开成员浮窗")
+                                return
+                            }
+                            // 小尺寸下详情比工作室高，指针移到超出的部分也要维持展开。
+                            let room = self.island.frame
+                            let y = detail.frame.maxY > room.maxY + 3 ? detail.frame.maxY - 3 : detail.frame.minY + 3
+                            let point = CGPoint(x: detail.frame.midX, y: y)
+                            check(room.contains(CGPoint(x: detail.frame.midX, y: detail.frame.midY))
+                                  && !room.contains(point), "小窗详情覆盖工作室中心且有可操作的外沿")
+                            let outside = CGPoint(x: self.island.frame.minX - 2000, y: self.island.frame.minY - 2000)
+                            self.view.checkPicturePointer(at: outside)
+                            self.view.checkPicturePointer(at: point)
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) {
+                                check(self.view.pictureHover.expanded && detail.isVisible, "移入成员浮窗取消缩回")
+                                self.view.checkPicturePointer(at: outside)
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 1.25) {
+                                    check(self.island.frame == home && self.view.showingTab && !self.view.animating,
+                                          "缩回原位并暂停绘制")
+                                    check(!detail.isVisible && detail.parent == nil, "收起后不留独立详情窗口")
+                                    print("OK · 窗口、画中画、角色、大小与图钉快捷菜单、系统外观、六页设置、额度、今日用量、独立开关、成员详情、接入、偏好保存")
+                                    NSApp.terminate(nil)
+                                }
                             }
                         }
                         return

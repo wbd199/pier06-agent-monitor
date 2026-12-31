@@ -1,18 +1,19 @@
 import AppKit
 
-/// 只记住小窗的落点。展开和收纳都从同一位置计算，避免反复缩放后漂移。
+/// 记录普通窗口或画中画小窗的落点，侧边木牌和展开位置都从这里计算。
 struct PicturePlacement {
     static let size = CGSize(width: 192, height: 128)
-    static let tab = CGSize(width: 36, height: 108)
+    static let tab = CGSize(width: 36, height: 128)
     let home: CGRect
     let area: CGRect
+    var isPictureInPicture: Bool { home.size == Self.size }
 
     init(home: CGRect, area: CGRect) {
         self.home = home
         self.area = area
     }
 
-    init(dropped frame: CGRect, area: CGRect) {
+    init(dropped frame: CGRect, area: CGRect, homeSize size: CGSize = Self.size) {
         func snap(_ low: CGFloat, _ high: CGFloat, _ min: CGFloat, _ max: CGFloat, _ length: CGFloat) -> CGFloat {
             if low - min <= 12 { return min }
             if max - high <= 12 { return max - length }
@@ -20,7 +21,6 @@ struct PicturePlacement {
             let origin = nearLow ? low : high - length
             return Swift.max(min, Swift.min(max - length, origin.rounded()))
         }
-        let size = Self.size
         let frame = frame.size == Self.tab ? frame.insetBy(dx: 0, dy: (frame.height - size.height) / 2) : frame
         home = CGRect(snap(frame.minX, frame.maxX, area.minX, area.maxX, size.width),
                       snap(frame.minY, frame.maxY, area.minY, area.maxY, size.height), size.width, size.height)
@@ -88,40 +88,45 @@ struct PicturePlacement {
 
 extension StudioView {
     /// 过渡期间让合成器缩放现有图层，只在端点改变窗口和画布的分辨率。
-    func animatePicture(from small: CGRect, to large: CGRect, expanding: Bool, finish: @escaping @MainActor () -> Void) {
+    func animatePicture(from small: CGRect, expanding: Bool, finish: @escaping @MainActor () -> Void) {
+        let current = pictureZoom == nil ? nil : layer?.presentation()?.transform
         cancelPictureZoom()
-        guard let layer, !scene.options.reduced, window?.isVisible == true, large.width > small.width else {
+        guard let window, let superview, let layer, !scene.options.reduced, window.isVisible,
+              layer.bounds.width > small.width else {
             finish()
             return
         }
-        let scale = small.width / large.width
+        // 位移使用父图层的坐标系，方向可能与工作室内部的绘制坐标相反。
+        let target = superview.convert(window.convertFromScreen(small), from: nil)
+        let scale = target.width / layer.bounds.width
         let anchor = layer.anchorPoint
-        let dx = small.minX - large.minX + (small.width - large.width) * anchor.x
-        let dy = isFlipped ? large.maxY - small.maxY : small.minY - large.minY
-        let offset = dy + (small.height - large.height * scale) / 2 + (scale - 1) * large.height * anchor.y
-        let smallTransform = CATransform3DScale(CATransform3DMakeTranslation(dx, offset, 0), scale, scale, 1)
+        let dx = target.minX + target.width * anchor.x - layer.position.x
+        let dy = target.midY + layer.bounds.height * scale * (anchor.y - 0.5) - layer.position.y
+        let smallTransform = CATransform3DScale(CATransform3DMakeTranslation(dx, dy, 0), scale, scale, 1)
         let zoom = CABasicAnimation(keyPath: "transform")
-        zoom.fromValue = expanding ? smallTransform : CATransform3DIdentity
+        zoom.fromValue = current ?? (expanding ? smallTransform : CATransform3DIdentity)
         zoom.toValue = expanding ? CATransform3DIdentity : smallTransform
-        zoom.duration = 0.18
+        zoom.duration = 0.22
         zoom.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         zoom.fillMode = .forwards
         zoom.isRemovedOnCompletion = false
-        layer.add(zoom, forKey: "pictureZoom")
-        let duration = zoom.duration
-        pictureZoom = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(duration)) } catch { return }
-            guard let self else { return }
-            self.pictureZoom = nil
-            self.layer?.removeAnimation(forKey: "pictureZoom")
-            finish()
+        let token = UUID()
+        pictureZoom = token
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { [weak self] in
+            Task { @MainActor in
+                guard let self, self.pictureZoom == token else { return }
+                self.cancelPictureZoom()
+                finish()
+            }
         }
+        layer.add(zoom, forKey: "pictureZoom")
+        CATransaction.commit()
     }
 
     func cancelPictureZoom() {
-        guard let pictureZoom else { return }
-        pictureZoom.cancel()
-        self.pictureZoom = nil
+        guard pictureZoom != nil else { return }
+        pictureZoom = nil
         layer?.removeAnimation(forKey: "pictureZoom")
     }
 }

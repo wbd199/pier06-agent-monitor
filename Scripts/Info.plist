@@ -10,10 +10,9 @@
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>Pier06.icns</string>
     <key>CFBundleShortVersionString</key><string>1.1.0</string>
-    <key>Pier06Alpha</key><integer>1</integer>
+    <key>Pier06Prerelease</key><string>alpha.1</string>
     <key>CFBundleVersion</key><string>50</string>
     <key>SUFeedURL</key><string>https://github.com/wbd199/pier06-agent-monitor/releases/latest/download/appcast.xml</string>
-    <key>Pier06PreviewFeedURL</key><string>https://raw.githubusercontent.com/wbd199/pier06-agent-monitor/updates/appcast.xml</string>
     <key>SUPublicEDKey</key><string>CUq2OVKAbOYmcu0IHzUB+bq3Kep2RaxTCBDJyMCmjdI=</string>
     <key>SUEnableAutomaticChecks</key><true/>
     <key>SUScheduledCheckInterval</key><integer>21600</integer>

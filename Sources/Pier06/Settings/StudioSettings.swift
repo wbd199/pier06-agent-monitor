@@ -12,6 +12,7 @@ enum SettingSwitch: String {
     nonisolated static let widths = [480, 624, 768, 960]
     let prefs: PreferenceStore
     let daylight: Daylight
+    let loginItem: LoginItem
     var onChange: (() -> Void)?
     var onMenuReadoutChange: (() -> Void)?
     @Published var menuReadout: MenuReadout {
@@ -22,12 +23,13 @@ enum SettingSwitch: String {
         }
     }
 
-    init(_ prefs: PreferenceStore, daylight: Daylight? = nil) {
+    init(_ prefs: PreferenceStore, daylight: Daylight? = nil, loginService: LoginService? = nil) {
         self.prefs = prefs
+        loginItem = LoginItem(service: loginService)
         self.daylight = daylight ?? Daylight(prefs)
         let saved = prefs.string(forKey: "menuReadout")
         menuReadout = MenuReadout.choices(ConnectionPlan.load(prefs)).first { $0.key == saved } ?? .tasks
-        prefs.register(defaults: ["width": 624, "pip.width": 480, "pip.pinned": true, "hideAtEdge": true,
+        prefs.register(defaults: ["width": 624, "pip.width": 480, "pip.pinned": true,
                                   "showTotal": true, "showSources": true, "showAverage": true,
                                   "showToday": true, "showMenuIcon": true, "showSpeedUnit": true])
     }

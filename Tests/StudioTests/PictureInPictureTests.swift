@@ -5,6 +5,36 @@ import XCTest
 @testable import Pier06
 
 @MainActor final class PictureInPictureTests: XCTestCase {
+    func testEdgeSwitchIsSharedAndOffByDefault() {
+        let prefs = MemoryPreferences()
+        let settings = StudioSettings(prefs)
+        XCTAssertFalse(settings.flag(.hideAtEdge).wrappedValue)
+        settings.flag(.hideAtEdge).wrappedValue = true
+        settings.flag(.pictureInPicture).wrappedValue = true
+        XCTAssertTrue(StudioSettings(prefs).flag(.hideAtEdge).wrappedValue)
+        settings.flag(.hideAtEdge).wrappedValue = false
+        settings.flag(.pictureInPicture).wrappedValue = false
+        XCTAssertFalse(settings.flag(.hideAtEdge).wrappedValue)
+    }
+
+    func testNormalWindowRestoresAfterDraggingTab() {
+        let area = CGRect(-1440, 30, 1440, 870)
+        for width in StudioSettings.widths {
+            let size = CGSize(width: width, height: width * 2 / 3)
+            for x in [area.minX, area.maxX - size.width] {
+                let home = CGRect(x, 100, size.width, size.height)
+                let placement = PicturePlacement(home: home, area: area)
+                XCTAssertFalse(placement.isPictureInPicture)
+                let tab = placement.restingFrame(hideAtEdge: true)
+                XCTAssertEqual(tab.size, PicturePlacement.tab)
+                XCTAssertEqual(PicturePlacement(dropped: tab, area: area, homeSize: size).home, home)
+                let offEdge = tab.offsetBy(dx: x == area.minX ? 40 : -40, dy: 0)
+                let moved = PicturePlacement(dropped: offEdge, area: area, homeSize: size)
+                XCTAssertEqual(moved.restingFrame(hideAtEdge: true).size, size)
+            }
+        }
+    }
+
     func testIndependentModesSurviveRelaunch() {
         let prefs = MemoryPreferences()
         let settings = StudioSettings(prefs)

@@ -88,11 +88,12 @@ private final class ClockFace: NSView {
 final class StudioView: NSView {
     let scene: Studio
     let pictureHover = PictureHover()
-    var pictureZoom: Task<Void, Never>?
+    var pictureZoom: UUID?
     private var edgeTab: EdgeTab?
     var showingTab: Bool { edgeTab != nil }
     private(set) var resetPanel: NSPanel?
     private(set) var monitorPanel: NSPanel?
+    weak var detailPanel: NSPanel?
     var action: ((Target) -> Void)?
     var onMove: (() -> Void)?
     private var start: (mouse: CGPoint, window: CGPoint)?
@@ -247,11 +248,26 @@ final class StudioView: NSView {
     }
     // 小窗挂在工作室上方，跟随拖动和层级。收起时移除，工作室本身不伸缩。
     func syncBoards() {
-        if let window, window.isVisible, scene.showsResets || scene.showsMonitor {
+        if !showingTab, let window, window.isVisible, scene.showsResets || scene.showsMonitor {
             scene.placeBoards(in: window.screen.map { convert(window.convertFromScreen($0.visibleFrame), from: nil) })
         }
-        resetPanel = sync(resetPanel, kind: .clock, visible: scene.showsResets)
-        monitorPanel = sync(monitorPanel, kind: .monitor, visible: scene.showsMonitor)
+        resetPanel = sync(resetPanel, kind: .clock, visible: !showingTab && scene.showsResets)
+        monitorPanel = sync(monitorPanel, kind: .monitor, visible: !showingTab && scene.showsMonitor)
+        if let panel = detailPanel {
+            guard let window, window.isVisible, !showingTab, !scene.layout.miniature else {
+                panel.close()
+                return
+            }
+            attach(panel, to: window, frame: detailFrame(panel.frame.size, in: window))
+        }
+    }
+
+    private func detailFrame(_ size: CGSize, in window: NSWindow) -> CGRect {
+        let room = window.frame
+        let area = window.screen?.visibleFrame ?? room
+        let x = max(area.minX, min(room.midX - size.width / 2, area.maxX - size.width))
+        let y = max(area.minY, min(room.midY - size.height / 2, area.maxY - size.height))
+        return CGRect(x.rounded(), y.rounded(), size.width, size.height)
     }
 
     private func sync(_ existing: NSPanel?, kind: BoardKind, visible: Bool) -> NSPanel? {
@@ -277,15 +293,19 @@ final class StudioView: NSView {
             panel.acceptsMouseMovedEvents = true
             panel.contentView = BoardView(studio: self, kind: kind)
         }
+        attach(panel, to: window, frame: rect)
+        panel.contentView?.needsDisplay = true
+        return panel
+    }
+
+    private func attach(_ panel: NSPanel, to window: NSWindow, frame: CGRect) {
         let behavior: NSWindow.CollectionBehavior = [.ignoresCycle,
             window.collectionBehavior.contains(.fullScreenAuxiliary) ? .fullScreenAuxiliary : .fullScreenNone]
         if panel.collectionBehavior != behavior { panel.collectionBehavior = behavior }
         panel.ignoresMouseEvents = window.ignoresMouseEvents
         if panel.level != window.level { panel.level = window.level }
-        if panel.frame != rect { panel.setFrame(rect, display: false) }
+        if panel.frame != frame { panel.setFrame(frame, display: false) }
         if panel.parent !== window { window.addChildWindow(panel, ordered: .above) }
-        panel.contentView?.needsDisplay = true
-        return panel
     }
     func receive(_ snapshot: Snapshot, at date: Date = Date()) {
         let room = scene.layout.room
@@ -383,11 +403,18 @@ final class StudioView: NSView {
         return convert(point, from: nil)
     }
 
-    override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
+    override func mouseEntered(with event: NSEvent) {
+        // 详情窗口只延续已展开的工作室，不触发场景命中或从菜单唤起小窗。
+        if let detailPanel, event.window === detailPanel {
+            if pictureHover.expanded { pictureHover.pointer(inside: true) }
+            return
+        }
+        mouseMoved(with: event)
+    }
 
     override func mouseMoved(with event: NSEvent) {
         if start == nil { pictureHover.pointer(inside: true) }
-        if scene.layout.miniature {
+        if showingTab || scene.layout.miniature {
             NSCursor.openHand.set()
             return
         }
@@ -405,8 +432,10 @@ final class StudioView: NSView {
     }
 
     override func mouseExited(with event: NSEvent) {
-        if start == nil { pictureHover.pointer(inside: false) }
-        if scene.layout.miniature {
+        if pictureHover.expanded { checkPicturePointer() }
+        else if start == nil { pictureHover.pointer(inside: false) }
+        if let detailPanel, event.window === detailPanel { return }
+        if showingTab || scene.layout.miniature {
             NSCursor.arrow.set()
             return
         }
@@ -457,7 +486,7 @@ final class StudioView: NSView {
             if pictureHover.expanded { checkPicturePointer() }
             return
         }
-        if scene.layout.miniature {
+        if showingTab || scene.layout.miniature {
             pictureHover.setExpanded(true)
             return
         }
@@ -465,12 +494,10 @@ final class StudioView: NSView {
         action?(scene.target(location(event)))
     }
 
-    func checkPicturePointer() {
-        guard pictureHover.enabled, start == nil else { return }
-        let mouse = NSEvent.mouseLocation
-        let inside = [window, monitorPanel, resetPanel].contains { panel in
-            guard let panel, panel.isVisible else { return false }
-            return panel.frame.contains(mouse)
+    func checkPicturePointer(at mouse: CGPoint = NSEvent.mouseLocation) {
+        guard pictureHover.enabled, start == nil, let window else { return }
+        let inside = window.frame.contains(mouse) || (window.childWindows ?? []).contains { panel in
+            panel.isVisible && panel.frame.contains(mouse)
         }
         pictureHover.pointer(inside: inside)
     }

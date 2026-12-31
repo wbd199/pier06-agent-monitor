@@ -19,14 +19,9 @@ if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || ! "$build" =~ ^[1-9][0-9]*$ ||
     echo "请检查版本号、构建号和 GitHub 更新地址。" >&2
     exit 1
 fi
-update_channel=
-if alpha=$(plutil -extract Pier06Alpha raw -expect integer -o - "$plist" 2>/dev/null); then
-    [[ "$alpha" =~ ^[1-9][0-9]*$ ]] || { echo "Alpha 序号应为正整数。" >&2; exit 1; }
-    version="$version-alpha.$alpha"
-    update_channel=alpha
-elif plutil -extract Pier06Alpha xml1 -o - "$plist" &>/dev/null; then
-    echo "请检查 Pier06Alpha 的类型。" >&2
-    exit 1
+if stage_name=$(plutil -extract Pier06Prerelease raw -o - "$plist" 2>/dev/null); then
+    [[ "$stage_name" =~ ^(alpha|beta)\.[1-9][0-9]*$ ]] || { echo "预发布版本格式应为 alpha.N 或 beta.N，序号从 1 开始。" >&2; exit 1; }
+    version="$version-$stage_name"
 fi
 base="${feed%/latest/download/appcast.xml}/download/v$version/"
 archive=Pier06-macOS.zip
@@ -69,12 +64,10 @@ if [[ "$channel" == release ]]; then
         echo "更新签名公钥与本机钥匙串不匹配。" >&2
         exit 1
     fi
-    args=(--account "$identifier" --download-url-prefix "$base")
-    if [[ -n "$update_channel" ]]; then args+=(--channel "$update_channel"); fi
-    "$tools/generate_appcast" "${args[@]}" "$stage"
+    "$tools/generate_appcast" --account "$identifier" --download-url-prefix "$base" "$stage"
     xml="$stage/appcast.xml"
-    if [[ "$update_channel" == alpha ]]; then
-        # 应用包使用三段数字。Sparkle 的展示版本和标题同时标明 Alpha 序号。
+    if [[ "$version" == *-* ]]; then
+        # Alpha 和 Beta 只影响展示版本，所有构建使用 Sparkle 默认渠道。
         sed -i '' -e "/<item>/,/<\/item>/s|<title>[^<]*</title>|<title>$version</title>|" \
             -e "s|<sparkle:shortVersionString>[^<]*</sparkle:shortVersionString>|<sparkle:shortVersionString>$version</sparkle:shortVersionString>|" "$xml"
         "$tools/sign_update" --account "$identifier" "$xml"
@@ -82,7 +75,7 @@ if [[ "$channel" == release ]]; then
     function field() { xmllint --nonet --xpath "string($1)" "$xml"; }
     [[ $(field '/rss/channel/*[local-name()="bundleIdentifier"]') == "$identifier" ]]
     [[ $(field '/rss/channel/item/*[local-name()="version"]') == "$build" ]]
-    [[ $(field '/rss/channel/item/*[local-name()="channel"]') == "$update_channel" ]]
+    [[ $(field 'count(/rss/channel/item/*[local-name()="channel"])') == 0 ]]
     [[ $(field '/rss/channel/item/title') == "$version" ]]
     [[ $(field '/rss/channel/item/*[local-name()="shortVersionString"]') == "$version" ]]
     [[ $(field '/rss/channel/item/enclosure/@url') == "$base$archive" ]]
