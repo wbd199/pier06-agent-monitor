@@ -48,7 +48,7 @@
 "group.client" = "Nach Client";
 "group.unassigned" = "Ohne Projekt";
 "group.sessionHint" = "Ein Mitglied pro Sitzung. Helfer sind nur während ihrer Aufgabe dabei.";
-"group.projectHint" = "Ein Mitglied pro Projekt über alle Clients hinweg. Klicke darauf, um die Sitzungen zu sehen.";
+"group.projectHint" = "In jedem Client gibt es pro Projekt ein Mitglied. Klicke darauf, um die Sitzungen zu sehen.";
 "group.clientHint" = "Ein Mitglied pro Client. Antigravity Desktop, CLI und IDE werden zusammengefasst.";
 
 "update.version" = "App-Version";

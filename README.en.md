@@ -16,7 +16,7 @@ Pier 06 is a desktop monitor for AI agents on macOS. Sessions from Codex, Antigr
 ## Features
 
 - **Six desks, room for more.** Recently active agents keep their seats while they read, play arcade games, or fish. When all six desks are busy, new agents keep working while they wait. Their tasks and token usage still count.
-- **Three ways to group agents.** Each main session gets a character by default. Group by project to bring sessions from different clients together, or show one character per client.
+- **Three ways to group agents.** Each main session gets a character by default. You can also group sessions by project within each client or show one character per client.
 - **Live activity.** See the task count or output speed for one client or all clients in the menu bar. Hover over the wall display to compare live tokens per second, today's average speed, and total output by client.
 - **Quotas and reset times.** Hover over the clock to check Codex and Antigravity usage limits. You can pin the [clock and wall display panels](docs/images/Pier06-Boards.png) independently.
 - **Day and night.** The sea, sky, and studio lights follow a fixed schedule by default. Choose a city or use your approximate location to follow local sunrise and sunset.

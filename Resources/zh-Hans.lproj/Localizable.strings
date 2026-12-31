@@ -48,7 +48,7 @@
 "group.client" = "按客户端";
 "group.unassigned" = "未归属";
 "group.sessionHint" = "每个会话对应一名员工。协作成员在工作期间临时加入。";
-"group.projectHint" = "同一项目的会话共用一名员工，跨客户端合并。点击员工可查看组内会话。";
+"group.projectHint" = "同一客户端内，同一项目的会话共用一名员工。点击员工可查看组内会话。";
 "group.clientHint" = "每个客户端对应一名员工。Antigravity 的桌面、CLI 和 IDE 合并显示。";
 
 "update.version" = "软件版本";

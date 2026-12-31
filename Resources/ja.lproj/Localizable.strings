@@ -48,7 +48,7 @@
 "group.client" = "クライアント別";
 "group.unassigned" = "未割り当て";
 "group.sessionHint" = "セッションごとに1人。共同作業者は作業中だけ参加します。";
-"group.projectHint" = "複数のクライアントでも同じプロジェクトは1人にまとめます。クリックするとセッションを確認できます。";
+"group.projectHint" = "クライアントごとに、同じプロジェクトのセッションを1人にまとめます。クリックするとセッションを確認できます。";
 "group.clientHint" = "クライアントごとに1人。Antigravity のデスクトップ、CLI、IDE はまとめて表示します。";
 
 "update.version" = "バージョン";

@@ -48,7 +48,7 @@
 "group.client" = "Per client";
 "group.unassigned" = "Non assegnato";
 "group.sessionHint" = "Un membro per sessione. I collaboratori partecipano durante il lavoro.";
-"group.projectHint" = "Un membro per progetto su tutti i client. Fai clic sul membro per vedere le sessioni.";
+"group.projectHint" = "Un membro per progetto in ciascun client. Fai clic sul membro per vedere le sessioni.";
 "group.clientHint" = "Un membro per client. Le versioni desktop, CLI e IDE di Antigravity sono raggruppate.";
 
 "update.version" = "Versione dell’app";

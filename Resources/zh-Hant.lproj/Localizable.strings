@@ -48,7 +48,7 @@
 "group.client" = "依用戶端";
 "group.unassigned" = "未歸屬";
 "group.sessionHint" = "每個工作階段對應一名成員，協作者在工作期間暫時加入。";
-"group.projectHint" = "同一專案在不同用戶端的工作階段共用一名成員。點一下成員即可檢視。";
+"group.projectHint" = "同一用戶端內，同一專案的工作階段共用一名成員。點一下成員即可檢視工作階段。";
 "group.clientHint" = "每個用戶端對應一名成員。Antigravity 桌面版、CLI 和 IDE 合併顯示。";
 
 "update.version" = "軟體版本";

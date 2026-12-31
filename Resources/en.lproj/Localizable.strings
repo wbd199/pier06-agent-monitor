@@ -48,7 +48,7 @@
 "group.client" = "By Client";
 "group.unassigned" = "Unassigned";
 "group.sessionHint" = "One member per session. Collaborators join while they work.";
-"group.projectHint" = "One member per project across all clients. Click a member to see the sessions.";
+"group.projectHint" = "One member per project within each client. Click a member to see their sessions.";
 "group.clientHint" = "One member per client. Antigravity Desktop, CLI and IDE appear together.";
 
 "update.version" = "App Version";

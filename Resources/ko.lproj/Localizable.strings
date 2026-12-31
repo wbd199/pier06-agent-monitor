@@ -48,7 +48,7 @@
 "group.client" = "클라이언트별";
 "group.unassigned" = "미지정";
 "group.sessionHint" = "세션마다 멤버가 한 명씩 배정됩니다. 협업자는 작업 중에만 참여합니다.";
-"group.projectHint" = "클라이언트가 달라도 같은 프로젝트는 한 명으로 표시합니다. 멤버를 클릭해 세션을 확인하세요.";
+"group.projectHint" = "클라이언트별로 같은 프로젝트의 세션을 한 명으로 표시합니다. 멤버를 클릭해 세션을 확인하세요.";
 "group.clientHint" = "클라이언트당 한 명입니다. Antigravity 데스크톱, CLI, IDE는 함께 표시합니다.";
 
 "update.version" = "앱 버전";

@@ -8,8 +8,8 @@ final class EmployeeGroupTests: XCTestCase {
     func testProjectsUseDirectoriesNotOnlyNames() throws {
         let entries = [
             Agent(key: "a", source: .codex, workspace: "/team/One/My Work", phase: .busy, updated: now),
-            Agent(key: "b", source: .app, workspace: "file:///team/One/My%20Work/", phase: .waiting, updated: now),
-            Agent(key: "c", source: .claude, workspace: "/team/Two/My Work", phase: .busy, updated: now),
+            Agent(key: "b", source: .codex, workspace: "file:///team/One/My%20Work/", phase: .waiting, updated: now),
+            Agent(key: "c", source: .codex, workspace: "/team/Two/My Work", phase: .busy, updated: now),
             Agent(key: "d", source: .codex, parent: "a", phase: .busy, updated: now),
             Agent(key: "e", source: .codex, parent: "d", phase: .idle, updated: now),
         ]
@@ -73,12 +73,37 @@ final class EmployeeGroupTests: XCTestCase {
         XCTAssertEqual(failed.employee.id, antigravity.employee.id)
     }
 
-    func testStableProjectAcrossClientsAndReleasingTheOldestIdleSeat() throws {
+    func testSameWorkspaceInAnotherClientTakesTheOldestIdleSeat() throws {
+        var agents = (0..<6).map { index in
+            Agent(key: "a\(index)", source: .codex, workspace: "/team/p\(index)",
+                  phase: index == 0 ? .busy : .idle, updated: now.addingTimeInterval(-Double(index)))
+        }
+        var seating = Seating()
+        let initial = EmployeeGroup.make(Snapshot(agents), mode: .project)
+        seating.update(members: initial.values.map(\.employee), now: now)
+        let codex = try XCTUnwrap(initial.values.first { $0.employee.key == "a0" }?.employee)
+        let oldest = try XCTUnwrap(initial.values.first { $0.employee.key == "a5" }?.employee)
+        let original = try XCTUnwrap(seating.seats.firstIndex(of: codex.id))
+        let available = try XCTUnwrap(seating.seats.firstIndex(of: oldest.id))
+
+        agents.append(Agent(key: "a0", source: .app, workspace: "file:///team/p0/", phase: .busy, updated: now))
+        let groups = EmployeeGroup.make(Snapshot(agents), mode: .project)
+        seating.update(members: groups.values.map(\.employee), now: now)
+        XCTAssertEqual(groups.count, 7)
+        XCTAssertEqual(groups[codex.id]?.running, 1)
+        let incoming = try XCTUnwrap(groups.values.first { $0.employee.source == .app })
+        XCTAssertEqual(incoming.employee.label, codex.label)
+        XCTAssertEqual(seating.seats[original], codex.id)
+        XCTAssertEqual(seating.seats[available], incoming.employee.id)
+        XCTAssertTrue(seating.queue.isEmpty)
+    }
+
+    func testProjectKeepsSeatUntilItsLastSessionFinishes() throws {
         var agents = (0..<7).map { index in
             Agent(key: "a\(index)", source: .codex, project: "p\(index)", phase: .busy,
                   updated: now, began: now.addingTimeInterval(Double(index) - 100))
         }
-        agents.append(Agent(key: "b", source: .cli, project: "p0", phase: .busy, updated: now, began: now))
+        agents.append(Agent(key: "b", source: .codex, project: "p0", phase: .busy, updated: now, began: now))
         var seating = Seating()
         func update() {
             let groups = EmployeeGroup.make(Snapshot(agents), mode: .project)
@@ -92,7 +117,7 @@ final class EmployeeGroupTests: XCTestCase {
         update()
         XCTAssertEqual(seating.seats[0], original)
         XCTAssertEqual(seating.queue, [queued])
-        XCTAssertEqual(seating.cast.first { $0.id == original }?.source, .cli)
+        XCTAssertEqual(seating.cast.first { $0.id == original }?.key, "b")
         agents[7].phase = .idle
         update()
         XCTAssertEqual(seating.seats[0], queued)
@@ -105,11 +130,14 @@ final class EmployeeGroupTests: XCTestCase {
             Agent(key: "two", source: .codex, phase: .idle, updated: now),
             Agent(key: "one", source: .app, phase: .idle, updated: now),
             Agent(key: "foo", source: .codex, project: "Demo", phase: .busy, updated: now),
+            Agent(key: "other", source: .codex, project: "Demo", phase: .idle, updated: now),
             Agent(key: "bar", source: .app, project: "Demo", phase: .waiting, updated: now),
         ])
         let groups = EmployeeGroup.make(snapshot, mode: .project)
-        XCTAssertEqual(groups.count, 3)
+        XCTAssertEqual(groups.count, 4)
         XCTAssertEqual(groups.values.filter { $0.employee.label == "未归属" }.count, 2)
-        XCTAssertEqual(groups.values.first { $0.employee.label == "Demo" }?.sessions.count, 2)
+        let named = groups.values.filter { $0.employee.label == "Demo" }
+        XCTAssertEqual(named.first { $0.employee.source == .codex }?.sessions.count, 2)
+        XCTAssertEqual(named.first { $0.employee.source == .app }?.alert, .waiting)
     }
 }

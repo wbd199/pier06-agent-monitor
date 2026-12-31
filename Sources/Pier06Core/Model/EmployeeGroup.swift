@@ -18,6 +18,7 @@ public struct EmployeeGroup: Sendable {
         let lookup = mode == .project ? Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) }) : [:]
         var buckets = [String: [Agent]]()
         var labels = [String: String]()
+        var projectCounts = [Platform: [String: Int]]()
         for a in all {
             let key: String
             let label: String
@@ -31,25 +32,29 @@ public struct EmployeeGroup: Sendable {
                       let next = lookup[owner.source.agentID(parent)] {
                     owner = next
                 }
+                // 同一目录在不同客户端各占一个工位，Antigravity 的多个入口仍共用平台标识。
                 if let directory = owner.workspaceID {
-                    key = "project/" + String(directory, radix: 16)
+                    let identity = owner.source.agentID(String(directory))
+                    key = "project/" + String(memberNumber(identity), radix: 16)
                     label = owner.project
                 } else if !owner.project.isEmpty {
-                    key = "name/" + String(memberNumber(owner.project), radix: 16)
+                    key = "name/" + String(memberNumber(owner.source.agentID(owner.project)), radix: 16)
                     label = owner.project
                 } else {
                     key = "unassigned/" + owner.source.platform.rawValue
                     label = "未归属"
                 }
+                if labels[key] == nil {
+                    projectCounts[owner.source.platform, default: [:]][label, default: 0] += 1
+                }
             }
             buckets[key, default: []].append(a)
             labels[key] = label
         }
-        let duplicateNames = Dictionary(grouping: labels.keys, by: { labels[$0]! })
         var result = [String: EmployeeGroup]()
         for (key, members) in buckets {
             var label = labels[key]!
-            if key.hasPrefix("project/"), duplicateNames[label]!.count > 1 {
+            if key.hasPrefix("project/"), (projectCounts[members[0].source.platform]?[label] ?? 0) > 1 {
                 label += " · " + key.suffix(3).uppercased()
             }
             result[key] = EmployeeGroup(id: key, label: label, sessions: members)
