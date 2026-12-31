@@ -49,6 +49,7 @@ enum WallDisplay {
 
 extension Studio {
     func drawMonitor() {
+        if layout.miniature { return drawMiniatureSpeed() }
         let frame = layout.wall
         let selected = showsMonitor
         guard options.showTotal else {
@@ -110,6 +111,7 @@ extension Studio {
     }
 
     func drawTags() {
+        if layout.miniature { return drawMiniatureSeats() }
         let wood = WoodSigns(lighting, underLamps: true)
         let s = layout.tagSize
         for (i, item) in seatLabels.enumerated() {
@@ -154,6 +156,7 @@ extension Studio {
     }
 
     func drawDock() {
+        if layout.miniature { return drawMiniatureDock() }
         let box = layout.dock
         let wood = WoodSigns(lighting)
         let unit = min(1.03, layout.statusScale)

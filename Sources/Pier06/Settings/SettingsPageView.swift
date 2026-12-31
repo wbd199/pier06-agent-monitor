@@ -64,6 +64,18 @@ private struct UpdatePane: View {
                        enabled: Binding(get: { updates.automatic }, set: updates.setAutomatic))
                 .disabled(!updates.enabled)
         }
+        SettingsGroup(title: "更新渠道") {
+            Picker("更新渠道", selection: Binding(get: { updates.channel }, set: updates.setChannel)) {
+                Text("正式版").tag(UpdateChannel.stable)
+                Text("抢先体验").tag(UpdateChannel.preview)
+            }.labelsHidden().pickerStyle(.segmented).padding(.top, 13)
+                .disabled(!updates.enabled || updates.checking)
+            Text(updates.channel == .stable
+                ? "只接收正式版。已安装的 Alpha 会保留到有更新的正式版为止。"
+                : "接收正式版和 Alpha 预发布版。新功能可能存在问题，可随时切回正式版渠道。")
+                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .padding(.top, 8).padding(.bottom, 13)
+        }
         HStack {
             if !updates.enabled {
                 Text("在已安装的应用中可检查更新。")
@@ -133,12 +145,20 @@ private struct StudioPane: View {
                 .padding(.top, 8).padding(.bottom, 13)
         }
         SettingsGroup(title: "工作室大小") {
-            Picker("场景宽度", selection: $settings.width) {
+            SettingRow(title: "画中画", hint: "以 192 × 128 点常驻。悬停展开，移开后缩回。",
+                       icon: "pip", enabled: settings.flag(.pictureInPicture))
+            Divider()
+            if settings.pictureInPicture {
+                SettingRow(title: "贴边收纳", hint: "拖到屏幕左侧或右侧收成木牌，悬停展开，拖离边缘恢复小窗。",
+                           icon: "sidebar.right", enabled: settings.flag(.hideAtEdge))
+                Divider()
+            }
+            Picker(settings.sizeTitle, selection: $settings.width) {
                 ForEach(StudioSettings.widths, id: \.self) { width in
                     Text("\(width) pt").tag(width)
                 }
             }.pickerStyle(.segmented).labelsHidden().padding(.top, 13)
-            Text("屏幕空间不足时，工作室会自动缩小。")
+            Text(settings.pictureInPicture ? "选择悬停展开后的宽度。开启点击穿透后，小窗不响应悬停。" : "屏幕空间不足时，工作室会自动缩小。")
                 .font(.system(size: 12)).foregroundStyle(.secondary)
                 .padding(.top, 8).padding(.bottom, 13)
         }

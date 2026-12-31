@@ -4,7 +4,7 @@ import SwiftUI
 
 enum SettingSwitch: String {
     case pinned, locked, hiddenNames, still, showTotal, showSources, showAverage, showToday
-    case showMenuIcon, showSpeedUnit
+    case showMenuIcon, showSpeedUnit, pictureInPicture, hideAtEdge
 }
 
 /// 菜单快捷操作和设置控件共用已有偏好。只有用户操作才写入，打开页面不迁移配置。
@@ -27,7 +27,8 @@ enum SettingSwitch: String {
         self.daylight = daylight ?? Daylight(prefs)
         let saved = prefs.string(forKey: "menuReadout")
         menuReadout = MenuReadout.choices(ConnectionPlan.load(prefs)).first { $0.key == saved } ?? .tasks
-        prefs.register(defaults: ["width": 624, "showTotal": true, "showSources": true, "showAverage": true,
+        prefs.register(defaults: ["width": 624, "pip.width": 480, "pip.pinned": true, "hideAtEdge": true,
+                                  "showTotal": true, "showSources": true, "showAverage": true,
                                   "showToday": true, "showMenuIcon": true, "showSpeedUnit": true])
     }
 
@@ -37,14 +38,19 @@ enum SettingSwitch: String {
         if menuOnly { onMenuReadoutChange?() } else { onChange?() }
     }
 
+    var pictureInPicture: Bool { prefs.bool(forKey: "pictureInPicture") }
+    func windowKey(_ name: String) -> String { pictureInPicture ? "pip." + name : name }
+    var sizeTitle: String { pictureInPicture ? "展开大小" : "工作室大小" }
+
     func flag(_ key: SettingSwitch) -> Binding<Bool> {
-        Binding(get: { self.prefs.bool(forKey: key.rawValue) },
-                set: { self.commit(key.rawValue, $0, menuOnly: key == .showMenuIcon || key == .showSpeedUnit) })
+        let name = key == .pinned || key == .locked ? windowKey(key.rawValue) : key.rawValue
+        return Binding(get: { self.prefs.bool(forKey: name) },
+                       set: { self.commit(name, $0, menuOnly: key == .showMenuIcon || key == .showSpeedUnit) })
     }
 
     var width: Int {
-        get { prefs.integer(forKey: "width") }
-        set { if Self.widths.contains(newValue) { commit("width", newValue) } }
+        get { prefs.integer(forKey: windowKey("width")) }
+        set { if Self.widths.contains(newValue) { commit(windowKey("width"), newValue) } }
     }
 
     var employeeMode: EmployeeMode {

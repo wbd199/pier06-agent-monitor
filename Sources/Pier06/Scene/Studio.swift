@@ -60,6 +60,7 @@ final class Studio {
     }
 
     private func arrangeBoards() {
+        guard !layout.miniature else { return }
         let space = boardSpace
         resetCard = ResetCard(layout: layout, limits: visibleLimits, available: space)
         func panel(right: CGFloat? = nil, above: Bool? = nil) -> MonitorCard {
@@ -92,8 +93,8 @@ final class Studio {
         monitorPage = showsMonitor ? monitorCard.page(monitorPage) : 0
     }
 
-    var showsResets: Bool { options.resetPinned || hover.onClock }
-    var showsMonitor: Bool { options.monitorPinned || hover.onMonitor }
+    var showsResets: Bool { !layout.miniature && (options.resetPinned || hover.onClock) }
+    var showsMonitor: Bool { !layout.miniature && (options.monitorPinned || hover.onMonitor) }
     func toggleResetPin() { options.resetPinned.toggle(); arrangeBoards() }
     func toggleMonitorPin() { options.monitorPinned.toggle(); arrangeBoards() }
     func turnMonitorPage(_ step: Int) {
@@ -475,10 +476,10 @@ final class Studio {
     private func ambience(compositeWater: Bool) {
         let t = choreography.seconds
         if compositeWater {
-            windowWaves.paintFrame(windowSea.bounds, at: t, lighting: lighting) {
+            windowWaves.paintFrame(windowSea.bounds, at: t, lighting: lighting, miniature: layout.miniature) {
                 windowSea.draw(at: t, lighting: lighting)
             }
-            pierWaves.paintFrame(PierWater.bounds, at: t, lighting: lighting) {
+            pierWaves.paintFrame(PierWater.bounds, at: t, lighting: lighting, miniature: layout.miniature) {
                 art.pierWater.draw(at: t, lighting: lighting, composite: true)
             }
         } else {

@@ -4,11 +4,13 @@ import AppKit
 struct WaterStrip {
     private var last: (frame: Int, transform: CGAffineTransform, lighting: StudioLighting, image: CGImage)?
 
-    mutating func paintFrame(_ bounds: CGRect, at seconds: Double, lighting: StudioLighting, draw: () -> Void) {
+    mutating func paintFrame(_ bounds: CGRect, at seconds: Double, lighting: StudioLighting,
+                             miniature: Bool = false, draw: () -> Void) {
         let ctx = NSGraphicsContext.pen
         let pixels = ctx.convertToDeviceSpace(bounds).integral
         let rect = ctx.convertToUserSpace(pixels)
-        let frame = Int(seconds * 2.5 + 0.0001)
+        // 小窗中的水面只有十几个点高，延长缓存时间，水波位置仍取当前时间。
+        let frame = Int(seconds * (miniature ? 1.25 : 2.5) + 0.0001)
         if let last, last.frame == frame, last.transform == ctx.ctm, last.lighting == lighting,
            last.image.colorSpace == ctx.colorSpace {
             paint(last.image, in: rect, quality: .none)

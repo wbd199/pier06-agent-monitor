@@ -38,7 +38,8 @@ if args.count >= 3 && (args[1] == "--preview" || args[1] == "--icon") {
         let width = args.count >= 4 ? Int(args[3]) ?? 624 : 624
         let tick = args.count >= 5 ? Int(args[4]) ?? 0 : 0
         try renderPreview(
-            args[2], width: min(3072, max(width, 300)), tick: max(tick, 0),
+            args[2], width: width == Int(PicturePlacement.size.width) ? width : min(3072, max(width, 300)),
+            tick: max(tick, 0),
             scenario: args.count >= 6 ? args[5] : "default",
             scale: args.count >= 7 ? min(3, max(1, Int(args[6]) ?? 1)) : 1)
     }

@@ -30,7 +30,7 @@ private final class DetailPanel: StudioPanel {
     var roster: NSPanel?
     private(set) var settingsPanel: SettingsPanel?
     let settings: StudioSettings
-    let updates = AppUpdates()
+    let updates: AppUpdates
     let selection: ConnectionState
     private var monitor: Monitor?
     private var clock: Timer?
@@ -38,7 +38,11 @@ private final class DetailPanel: StudioPanel {
     private var lastRequest: (Bool, Bool)?
     private let verify: Bool
     private var scene: Studio { view.scene }
-    private var size: CGFloat { CGFloat(prefs.integer(forKey: "width")) }
+    private var picture: PicturePlacement?
+    private var size: CGFloat {
+        settings.pictureInPicture && view?.pictureHover.expanded != true
+            ? PicturePlacement.size.width : CGFloat(settings.width)
+    }
     private var lastWardrobe = [String: Int]()
     private var lastSeats = [EmployeeMode: [String]]()
     private var lastFocus: QuotaFocus?
@@ -49,6 +53,7 @@ private final class DetailPanel: StudioPanel {
         selection = ConnectionState(plan: plan, preview: verify)
         self.verify = verify
         prefs = verify ? MemoryPreferences() : UserDefaults.standard
+        updates = AppUpdates(prefs)
         let preview = verify ? Daylight(prefs, locator: { nil }, clock: { Sample().date }) : nil
         settings = StudioSettings(prefs, daylight: preview)
         super.init()
@@ -84,10 +89,7 @@ private final class DetailPanel: StudioPanel {
         status.menu = menu
         menu.delegate = self
 
-        if let data = prefs.data(forKey: "displayPositions"),
-            let saved = try? JSONDecoder().decode([String: StudioPosition].self, from: data) {
-            positions = saved
-        }
+        loadPositions()
         let screen = savedScreen()
         let sample = verify ? Sample() : nil
         lastWardrobe = prefs.dictionary(forKey: "appearance") as? [String: Int] ?? [:]
@@ -133,6 +135,7 @@ private final class DetailPanel: StudioPanel {
         island.contentView = view
         view.action = { [weak self] target in self?.act(target) }
         view.onMove = { [weak self] in self?.constrainAndSave(chosen: true) }
+        view.pictureHover.onChange = { [weak self] expanded in self?.zoomPicture(expanded) }
         directory.close = { [weak self] in self?.hideRoster() }
         directory.layout = { [weak self] in self?.resizeRoster() }
         island.delegate = self
@@ -209,9 +212,7 @@ private final class DetailPanel: StudioPanel {
     func applicationDidChangeScreenParameters(_ notification: Notification) {
         guard island != nil, !NSScreen.screens.isEmpty else { return }
         let screen = savedScreen()
-        scene.configure(options: scene.options, width: size, maxSize: screen.visibleFrame.size)
-        island.setFrame(initialFrame(screen, size: scene.layout.size), display: true)
-        view.repaint(background: true)
+        restoreFrame(on: screen)
         if roster?.isVisible == true { resizeRoster() }
         settingsPanel?.fit(on: settingsPanel?.screen ?? screen)
     }
@@ -281,7 +282,7 @@ private final class DetailPanel: StudioPanel {
             settings.refresh(scene)
         }
         updateStatus(snapshot)
-        if scene.layout.size != island.frame.size { fit(screen: island.screen ?? savedScreen()) }
+        if picture == nil && scene.layout.size != island.frame.size { fit(screen: island.screen ?? savedScreen()) }
         if roster?.isVisible == true { directory.update(scene) }
         if !verify { saveSeating() }
         demand()
@@ -335,12 +336,17 @@ private final class DetailPanel: StudioPanel {
             prefs.set(focus.group, forKey: "lastGroup")
         }
     }
+    private func loadPositions() {
+        positions = prefs.data(forKey: settings.windowKey("displayPositions")).flatMap {
+            try? JSONDecoder().decode([String: StudioPosition].self, from: $0)
+        } ?? [:]
+    }
     private func savedScreen() -> NSScreen {
-        if let key = prefs.string(forKey: "preferredDisplay"),
+        if let key = prefs.string(forKey: settings.windowKey("preferredDisplay")),
             let selected = NSScreen.screens.first(where: { $0.studioDisplayKey == key }) {
             return selected
         }
-        if let saved = prefs.string(forKey: "origin") {
+        if let saved = prefs.string(forKey: settings.windowKey("origin")) {
             let p = NSPointFromString(saved)
             if let selected = NSScreen.screens.first(where: { $0.frame.contains(p) }) { return selected }
         }
@@ -350,7 +356,7 @@ private final class DetailPanel: StudioPanel {
         let area = screen.visibleFrame
         if let position = positions[screen.studioDisplayKey] { return position.frame(size: size, visible: area) }
         var p = CGPoint(x: area.maxX - size.width - 20, y: area.minY + 14)
-        if let saved = prefs.string(forKey: "origin") {
+        if let saved = prefs.string(forKey: settings.windowKey("origin")) {
             let saved = NSPointFromString(saved)
             if screen.frame.contains(saved) { p = saved }
         }
@@ -374,27 +380,85 @@ private final class DetailPanel: StudioPanel {
         }
         view.syncBoards()
     }
+    private func restoreFrame(on screen: NSScreen) {
+        view.cancelPictureZoom()
+        view.pictureHover.reset()
+        scene.pointer = nil
+        scene.hover = .background
+        scene.configure(options: DisplayOptions(prefs), width: size, maxSize: screen.visibleFrame.size)
+        let frame = initialFrame(screen, size: scene.layout.size)
+        picture = settings.pictureInPicture ? PicturePlacement(home: frame, area: screen.visibleFrame) : nil
+        displayPicture(at: picture.map { restingFrame($0) } ?? frame)
+    }
+
+    private func restingFrame(_ placement: PicturePlacement) -> CGRect {
+        placement.restingFrame(hideAtEdge: settings.flag(.hideAtEdge).wrappedValue && !island.ignoresMouseEvents)
+    }
+
+    private func displayPicture(at frame: CGRect) {
+        view.showTab(frame.size == PicturePlacement.tab)
+        if island.frame != frame { island.setFrame(frame, display: false) }
+        view.scheduleAnimation()
+    }
+
+    private func zoomPicture(_ expand: Bool) {
+        guard let picture else { return }
+        let small = restingFrame(picture)
+        scene.pointer = nil
+        scene.hover = .background
+        if expand {
+            scene.configure(options: scene.options, width: size, maxSize: picture.area.size)
+            let large = picture.expandedFrame(size: scene.layout.size)
+            displayPicture(at: large)
+            view.animatePicture(from: small, to: large, expanding: true) { [weak self] in
+                self?.view.checkPicturePointer()
+            }
+        } else {
+            view.syncBoards()
+            view.animatePicture(from: small, to: island.frame, expanding: false) { [weak self] in
+                guard let self else { return }
+                self.scene.configure(options: self.scene.options, width: self.size, maxSize: picture.area.size)
+                self.displayPicture(at: small)
+                self.demand()
+            }
+        }
+        demand()
+    }
+
     private func constrainAndSave(chosen: Bool = false) {
         let screen = island.screen ?? savedScreen()
-        scene.configure(options: scene.options, width: size, maxSize: screen.visibleFrame.size)
-        fit(screen: screen)
+        if picture != nil {
+            if chosen {
+                view.cancelPictureZoom()
+                picture = PicturePlacement(dropped: island.frame, area: screen.visibleFrame)
+                applyPreferences()
+            }
+        } else {
+            scene.configure(options: scene.options, width: size, maxSize: screen.visibleFrame.size)
+            fit(screen: screen)
+        }
         let key = screen.studioDisplayKey
-        let position = StudioPosition(frame: island.frame, visible: screen.visibleFrame)
+        let home = picture?.home ?? island.frame
+        let position = StudioPosition(frame: home, visible: screen.visibleFrame)
         if positions[key] != position {
             positions[key] = position
-            if let data = try? JSONEncoder().encode(positions) { prefs.set(data, forKey: "displayPositions") }
+            if let data = try? JSONEncoder().encode(positions) { prefs.set(data, forKey: settings.windowKey("displayPositions")) }
         }
-        if chosen || prefs.string(forKey: "preferredDisplay") == nil { prefs.set(key, forKey: "preferredDisplay") }
-        if prefs.string(forKey: "preferredDisplay") == key {
-            prefs.set(NSStringFromPoint(island.frame.origin), forKey: "origin")
+        let preferred = settings.windowKey("preferredDisplay")
+        if chosen || prefs.string(forKey: preferred) == nil { prefs.set(key, forKey: preferred) }
+        if prefs.string(forKey: preferred) == key {
+            prefs.set(NSStringFromPoint(home.origin), forKey: settings.windowKey("origin"))
         }
     }
     func applyPreferences() {
-        let screen = island.screen ?? savedScreen()
-        let pinned = prefs.bool(forKey: "pinned")
+        let switched = settings.pictureInPicture != (picture != nil)
+        if switched { loadPositions() }
+        let screen = switched ? savedScreen() : island.screen ?? savedScreen()
+        let pinned = settings.flag(.pinned).wrappedValue
         let level: NSWindow.Level = pinned ? .floating : .normal
         let behavior: NSWindow.CollectionBehavior = [
-            .canJoinAllSpaces, pinned ? .stationary : .managed, .ignoresCycle, .fullScreenNone,
+            .canJoinAllSpaces, pinned ? .stationary : .managed, .ignoresCycle,
+            settings.pictureInPicture ? .fullScreenAuxiliary : .fullScreenNone,
         ]
         // 唤醒和无关设置也会经过这里，避免重新排序已被其他应用遮住的窗口。
         if island.collectionBehavior != behavior { island.collectionBehavior = behavior }
@@ -405,17 +469,27 @@ private final class DetailPanel: StudioPanel {
             if settingsPanel.isVisible { settingsPanel.orderFrontRegardless() }
         }
         if settingsPanel != nil { selection.concealed = prefs.bool(forKey: "hiddenNames") }
-        island.ignoresMouseEvents = prefs.bool(forKey: "locked")
+        island.ignoresMouseEvents = settings.flag(.locked).wrappedValue
+        view.pictureHover.enabled = settings.pictureInPicture && !island.ignoresMouseEvents
+        view.cancelPictureZoom()
         scene.hover = .background
         scene.pointer = nil
         let previousMode = scene.options.employeeMode
-        scene.configure(options: DisplayOptions(prefs), width: size, maxSize: screen.visibleFrame.size)
+        if switched {
+            restoreFrame(on: screen)
+        } else {
+            scene.configure(options: DisplayOptions(prefs), width: size, maxSize: screen.visibleFrame.size)
+            if let picture {
+                displayPicture(at: view.pictureHover.expanded
+                    ? picture.expandedFrame(size: scene.layout.size) : restingFrame(picture))
+            } else {
+                fit(screen: screen)
+                view.scheduleAnimation()
+            }
+        }
         if previousMode != scene.options.employeeMode && !verify { saveSeating() }
         directory.update(scene)
         settings.refresh(scene)
-        fit(screen: screen)
-        view.repaint(background: true)
-        view.scheduleAnimation()
         demand()
     }
 
@@ -517,8 +591,14 @@ private final class DetailPanel: StudioPanel {
         panel.setFrame(clamped(f, screen), display: true)
     }
     func menuWillOpen(_ menu: NSMenu) {
+        view.pictureHover.suspended = true
         guard menu === self.menu, island.isVisible, island.level == .normal else { return }
         island.orderFrontRegardless()
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        view.pictureHover.suspended = false
+        view.checkPicturePointer()
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -549,10 +629,11 @@ private final class DetailPanel: StudioPanel {
         }
         item(island.isVisible ? "隐藏工作室" : "显示工作室", "visible")
         item("移到当前屏幕右下角", "move")
+        item("画中画", "pictureInPicture", on: settings.pictureInPicture)
         item("始终置顶", "pinned", on: settings.flag(.pinned).wrappedValue)
         item("点击穿透并锁定位置", "locked", on: settings.flag(.locked).wrappedValue)
         menu.addItem(.separator())
-        let sizes = submenu("工作室大小")
+        let sizes = submenu(settings.sizeTitle)
         for width in StudioSettings.widths {
             item("\(width) pt", width, on: settings.width == width, in: sizes)
         }
@@ -604,18 +685,18 @@ private final class DetailPanel: StudioPanel {
             island.orderFrontRegardless()
             return
         case "visible":
+            if picture != nil { restoreFrame(on: island.screen ?? savedScreen()) }
             if island.isVisible { island.orderOut(nil) } else { island.orderFrontRegardless() }
             view.scheduleAnimation()
             demand()
             return
         case "move":
             let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? savedScreen()
-            prefs.removeObject(forKey: "origin")
+            prefs.removeObject(forKey: settings.windowKey("origin"))
             positions[screen.studioDisplayKey] = nil
-            scene.configure(options: scene.options, width: size, maxSize: screen.visibleFrame.size)
-            island.setFrame(initialFrame(screen, size: scene.layout.size), display: true)
-            constrainAndSave(chosen: true)
+            restoreFrame(on: screen)
             island.orderFrontRegardless()
+            constrainAndSave(chosen: true)
             return
         case "list":
             act(.members(.all))
@@ -638,6 +719,7 @@ private final class DetailPanel: StudioPanel {
         case "quit":
             NSApp.terminate(nil)
             return
+        case "pictureInPicture": settings.flag(.pictureInPicture).wrappedValue.toggle()
         case "pinned": settings.flag(.pinned).wrappedValue.toggle()
         case "menuIcon": settings.flag(.showMenuIcon).wrappedValue.toggle()
         case "speedUnit": settings.flag(.showSpeedUnit).wrappedValue.toggle()

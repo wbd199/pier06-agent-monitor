@@ -433,7 +433,53 @@ extension Desktop {
         settings.flag(.still).wrappedValue.toggle()
         check(!view.animating && scene.options.reduced, "静态模式")
         verifyClock()
-        settings.flag(.still).wrappedValue.toggle()
+        func verifyPicture() {
+            menuDidClose(menu)
+            let normal = island.frame
+            let seats = scene.seating.seats
+            contextClick("pictureInPicture")
+            let mini = island.frame
+            check(mini.size == PicturePlacement.size && scene.layout.miniature && island.level == .floating,
+                  "画中画默认尺寸和置顶")
+            save(island, as: "picture")
+            click("monitorPin")
+            click("resetPin")
+            check(view.resetPanel == nil && view.monitorPanel == nil, "小窗暂时收起常驻浮窗")
+            view.pictureHover.setExpanded(true)
+            check(island.frame.size == CGSize(width: 480, height: 320) && island.frame.contains(mini)
+                  && view.resetPanel != nil && view.monitorPanel != nil, "展开恢复两个浮窗")
+            click("monitorPin")
+            click("resetPin")
+            options(menu, "展开大小", widths, selected: "480 pt").performActionForItem(at: 1)
+            check(scene.layout.room.width == 624 && scene.seating.seats == seats, "展开尺寸与工位")
+            view.pictureHover.setExpanded(false)
+            check(island.frame == mini, "画中画缩回原位")
+            let area = island.screen!.visibleFrame
+            island.setFrameOrigin(CGPoint(x: area.minX + 2, y: mini.minY))
+            view.onMove?()
+            let tab = island.frame
+            check(view.showingTab && !view.animating && tab.minX == area.minX, "贴边收纳")
+            save(island, as: "edge-tab")
+            view.pictureHover.setExpanded(true)
+            check(!view.showingTab && island.frame.contains(tab), "从侧边木牌直接展开")
+            view.pictureHover.setExpanded(false)
+            check(island.frame == tab, "展开后回到侧边木牌")
+            settings.flag(.hideAtEdge).wrappedValue = false
+            check(!view.showingTab && island.frame.size == mini.size, "关闭收纳仍然吸附")
+            click("pictureInPicture")
+            check(island.frame == normal && island.level == .normal && settings.width == 624, "恢复普通窗口")
+            click("pictureInPicture")
+            check(island.frame.minX == area.minX && island.level == .floating && settings.width == 624, "记住小窗位置")
+            settings.flag(.hideAtEdge).wrappedValue = true
+            settings.flag(.still).wrappedValue = false
+            check(view.showingTab && !view.shouldAnimate && !view.animating, "收纳木牌暂停场景动画")
+            click("locked")
+            check(!view.showingTab && !view.pictureHover.enabled && island.ignoresMouseEvents, "穿透时保留小窗")
+            click("locked")
+            check(view.showingTab && view.pictureHover.enabled, "解除穿透恢复收纳")
+            click("pictureInPicture")
+        }
+        verifyPicture()
         click("visible")
         menu.delegate?.menuWillOpen?(menu)
         check(!island.isVisible && !view.animating, "隐藏暂停")
@@ -573,8 +619,21 @@ extension Desktop {
                         self.view.receive(Snapshot(), at: scene.now)
                         click("menuIcon")
                         check(self.status.button?.image == nil && self.status.button?.title == "0", "空闲时保留菜单入口")
-                        print("OK · 窗口、角色、大小与图钉快捷菜单、系统外观、六页设置、额度、今日用量、独立开关、成员详情、接入、偏好保存")
-                        NSApp.terminate(nil)
+                        self.menuDidClose(self.menu)
+                        click("pictureInPicture")
+                        let home = self.island.frame
+                        self.view.pictureHover.setExpanded(true)
+                        check(self.view.pictureZoom != nil && !self.view.showingTab, "从木牌展开动画")
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                            check(self.view.pictureZoom == nil && self.view.pictureHover.expanded, "展开动画结束")
+                            self.view.pictureHover.setExpanded(false)
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                                check(self.island.frame == home && self.view.showingTab && !self.view.animating,
+                                      "缩回原位并暂停绘制")
+                                print("OK · 窗口、画中画、角色、大小与图钉快捷菜单、系统外观、六页设置、额度、今日用量、独立开关、成员详情、接入、偏好保存")
+                                NSApp.terminate(nil)
+                            }
+                        }
                         return
                     }
                     let (page, name) = pages[index]

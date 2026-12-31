@@ -1,10 +1,24 @@
 import AppKit
 import Combine
+import Pier06Core
 import Sparkle
+
+enum UpdateChannel: String {
+    case stable, preview
+
+    var allowedChannels: Set<String> { self == .preview ? ["alpha"] : [] }
+
+    func feedOverride(in info: [String: Any]) -> String? {
+        self == .preview ? info["Pier06PreviewFeedURL"] as? String : nil
+    }
+}
 
 /// 菜单和设置共用一个更新会话。检查频率、跳过版本和安装流程由 Sparkle 管理。
 final class AppUpdates: NSObject, ObservableObject, SPUStandardUserDriverDelegate {
+    private let prefs: PreferenceStore
     private var controller: SPUStandardUpdaterController?
+    @Published private(set) var channel: UpdateChannel
+    @Published private(set) var checking = false
     @Published private(set) var canCheck = false
     @Published private(set) var automatic = false
     @Published private(set) var lastCheck: Date?
@@ -14,11 +28,19 @@ final class AppUpdates: NSObject, ObservableObject, SPUStandardUserDriverDelegat
     var onReminder: (() -> Void)?
     var enabled: Bool { controller != nil }
 
-    static var version: String {
-        guard let info = Bundle.main.infoDictionary,
-              let name = info["CFBundleShortVersionString"] as? String,
+    init(_ prefs: PreferenceStore) {
+        self.prefs = prefs
+        channel = prefs.string(forKey: "updateChannel").flatMap(UpdateChannel.init(rawValue:)) ?? .stable
+        super.init()
+    }
+
+    static var version: String { version(in: Bundle.main.infoDictionary ?? [:]) }
+
+    static func version(in info: [String: Any]) -> String {
+        guard let name = info["CFBundleShortVersionString"] as? String,
               let build = info["CFBundleVersion"] as? String else { return "源码构建" }
-        return "\(name) (\(build))"
+        let suffix = (info["Pier06Alpha"] as? Int).map { "-alpha.\($0)" } ?? ""
+        return "\(name)\(suffix) (\(build))"
     }
 
     static var releases: URL? {
@@ -35,13 +57,22 @@ final class AppUpdates: NSObject, ObservableObject, SPUStandardUserDriverDelegat
     @MainActor func start() {
         guard controller == nil, Bundle.main.bundleURL.pathExtension == "app",
               Bundle.main.bundleIdentifier == StudioBrand.bundleIdentifier else { return }
-        let manager = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: self)
+        let manager = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: self, userDriverDelegate: self)
         controller = manager
         manager.startUpdater()
         let updater = manager.updater
+        updater.publisher(for: \.sessionInProgress).assign(to: &$checking)
         updater.publisher(for: \.canCheckForUpdates).assign(to: &$canCheck)
         updater.publisher(for: \.automaticallyChecksForUpdates).assign(to: &$automatic)
         updater.publisher(for: \.lastUpdateCheckDate).assign(to: &$lastCheck)
+    }
+
+    @MainActor func setChannel(_ value: UpdateChannel) {
+        guard value != channel, !checking else { return }
+        channel = value
+        prefs.set(value.rawValue, forKey: "updateChannel")
+        availableVersion = nil
+        controller?.updater.resetUpdateCycleAfterShortDelay()
     }
 
     @MainActor func setAutomatic(_ value: Bool) {
@@ -72,5 +103,15 @@ final class AppUpdates: NSObject, ObservableObject, SPUStandardUserDriverDelegat
 
     func standardUserDriverWillFinishUpdateSession() {
         availableVersion = nil
+    }
+}
+
+extension AppUpdates: SPUUpdaterDelegate {
+    func allowedChannels(for updater: SPUUpdater) -> Set<String> {
+        channel.allowedChannels
+    }
+
+    func feedURLString(for updater: SPUUpdater) -> String? {
+        channel.feedOverride(in: Bundle.main.infoDictionary ?? [:])
     }
 }

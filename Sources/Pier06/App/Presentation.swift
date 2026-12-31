@@ -198,6 +198,7 @@ extension Snapshot {
 }
 
 struct Dashboard {
+    var miniature: Bool { room.width == PicturePlacement.size.width }
     let room: CGRect
     let size: CGSize
     let dock: CGRect
@@ -220,7 +221,7 @@ struct Dashboard {
 
     init(width requested: CGFloat, maxSize: CGSize, failure: Bool) {
         let width = floor(min(requested, maxSize.width, maxSize.height * 1.5) / 3) * 3
-        let w = max(240, width)
+        let w = requested == PicturePlacement.size.width ? requested : max(240, width)
         let canvas = CGRect(0, 0, w, w / 1.5)
         room = canvas
         size = canvas.size

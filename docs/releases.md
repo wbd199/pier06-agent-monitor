@@ -1,6 +1,6 @@
 # 发布更新
 
-[下载按钮](../README.md#下载与安装)和应用内更新共用一个 [GitHub Release](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases)。每个正式版本保留三个附件，文件名固定。
+[下载按钮](../README.md#下载与安装)和应用内更新共用 [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases)。正式版和 Alpha 都保留三个附件，文件名固定。
 
 | 附件 | 用途 |
 | --- | --- |
@@ -8,15 +8,15 @@
 | `appcast.xml` | Sparkle 签名清单，包含应用标识、版本、最低系统版本、下载地址和安装包签名 |
 | `SHA256SUMS.txt` | 手动下载后的校验文件 |
 
-下载入口使用 `releases/latest/download/Pier06-macOS.zip`，应用检查 `releases/latest/download/appcast.xml`。清单中的 ZIP 地址绑定到对应的 `vX.Y.Z` 标签，避免下载到其他版本。仓库和正式发布需要允许匿名读取。首个正式版发布前，应用无法获取在线更新清单。
+正式版下载入口使用 `releases/latest/download/Pier06-macOS.zip`，默认更新渠道检查 `releases/latest/download/appcast.xml`。抢先体验渠道读取 `updates` 分支的签名清单，允许 Sparkle 默认渠道及 `alpha` 渠道。每次发布都将该清单指向构建号最高的版本。清单中的 ZIP 地址绑定到对应的 Git 标签。仓库和发布附件需要允许匿名读取。
 
 ## 本地试装
 
 在 macOS 项目根目录执行 `./Scripts/release.sh --download-only`。在 `build/download/vX.Y.Z/` 中可找到通用 ZIP 和校验文件。默认使用本地临时签名，适合在构建用的 Mac 上试装。这个命令不读取更新签名私钥，也不生成清单。
 
-## 准备正式版
+## 准备版本
 
-1. 在 [Info.plist](../Scripts/Info.plist) 更新 `CFBundleShortVersionString` 和 `CFBundleVersion`。前者采用三段版本号，每次发布都要递增后者的整数构建号。运行[自动化测试和窗口自检](testing.md)。
+1. 在 [Info.plist](../Scripts/Info.plist) 更新三段版本号 `CFBundleShortVersionString`。Alpha 版增加正整数 `Pier06Alpha`，例如 1.1.0 和序号 1 生成 `v1.1.0-alpha.1`。正式版移除该键。两个渠道的 `CFBundleVersion` 共用严格递增的整数构建号，从 Alpha 到正式版也必须递增。运行[自动化测试和窗口自检](testing.md)。
 2. 确认登录钥匙串里有与 `SUPublicEDKey` 配对的 [Sparkle 签名密钥](https://sparkle-project.org/documentation/)。账户名与应用标识 `local.pier06.studio` 一致。已有用户依赖这个公钥。请保管好原密钥，不要在每次发布时重新生成，也不要将私钥放进仓库或发布附件。
 3. 公开分发推荐使用 Developer ID Application 签名和 [Apple 公证](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)。准备好 `notarytool` 钥匙串配置后，将下面两个变量设成本机的身份和配置名称，然后打包。
 
@@ -38,14 +38,27 @@ export PIER06_NOTARY_PROFILE="pier06-notary"
 
 ```sh
 version=$(plutil -extract CFBundleShortVersionString raw -o - Scripts/Info.plist)
+if alpha=$(plutil -extract Pier06Alpha raw -o - Scripts/Info.plist 2>/dev/null); then
+  version="$version-alpha.$alpha"
+fi
 dir="build/release/v$version"
 (cd "$dir" && shasum -a 256 -c SHA256SUMS.txt) &&
   gh release create "v$version" --draft --verify-tag --title "Pier 06 $version" \
     --generate-notes "$dir/Pier06-macOS.zip" "$dir/appcast.xml" "$dir/SHA256SUMS.txt"
 ```
 
-核对草稿中的三个附件和版本说明，将其作为最新正式版发布。随后从 README 下载 ZIP，在同一目录放好校验文件，执行 `shasum -a 256 -c SHA256SUMS.txt`。用上一版应用选择「检查更新…」，确认能安装、重启、保留偏好，再次检查时显示已是最新版本。
+核对草稿中的三个附件和版本说明。Alpha 必须标记为 Pre-release，并保留当前 Latest。每次发布后运行 [publish-feed.sh](../Scripts/publish-feed.sh)，它会核对线上清单、签名、发布类型和构建号，随后仅推送 `updates` 分支。
+
+```sh
+case "$version" in
+  *-alpha.*) gh release edit "v$version" --draft=false --prerelease --latest=false ;;
+  *) gh release edit "v$version" --draft=false --prerelease=false --latest ;;
+esac
+./Scripts/publish-feed.sh "v$version"
+```
+
+验证两个渠道的清单和下载，核对 ZIP 的 SHA-256 与 Sparkle 签名。用旧版本分别检查，确认默认渠道不会收到 Alpha，抢先体验可以收到最新构建。
 
 ## 独立分发
 
-独立发布派生版本时，请同时更换 [Info.plist](../Scripts/Info.plist) 中的应用标识、`SUFeedURL`、`SUPublicEDKey`、源码中的 `StudioBrand.bundleIdentifier` 和文档下载地址。首次为新标识建立签名密钥时，先运行打包脚本，再使用 `tmp/swift-build/artifacts/sparkle/Sparkle/bin/generate_keys --account "$BUNDLE_ID"`（`BUNDLE_ID` 为新应用标识），只把输出的公钥写入配置。
+独立发布派生版本时，请同时更换 [Info.plist](../Scripts/Info.plist) 中的应用标识、`SUFeedURL`、`Pier06PreviewFeedURL`、`SUPublicEDKey`、源码中的 `StudioBrand.bundleIdentifier` 和文档下载地址。首次为新标识建立签名密钥时，先运行打包脚本，再使用 `tmp/swift-build/artifacts/sparkle/Sparkle/bin/generate_keys --account "$BUNDLE_ID"`（`BUNDLE_ID` 为新应用标识），只把输出的公钥写入配置。

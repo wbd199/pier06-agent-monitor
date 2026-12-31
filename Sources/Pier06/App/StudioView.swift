@@ -87,6 +87,10 @@ private final class ClockFace: NSView {
 
 final class StudioView: NSView {
     let scene: Studio
+    let pictureHover = PictureHover()
+    var pictureZoom: Task<Void, Never>?
+    private var edgeTab: EdgeTab?
+    var showingTab: Bool { edgeTab != nil }
     private(set) var resetPanel: NSPanel?
     private(set) var monitorPanel: NSPanel?
     var action: ((Target) -> Void)?
@@ -135,7 +139,7 @@ final class StudioView: NSView {
     }
 
     var shouldAnimate: Bool {
-        visible && !scene.options.reduced
+        visible && !scene.options.reduced && !showingTab
     }
 
     override var isFlipped: Bool { true }
@@ -168,6 +172,24 @@ final class StudioView: NSView {
     override func accessibilityPerformPress() -> Bool {
         action?(.members(.all))
         return true
+    }
+
+    func showTab(_ show: Bool) {
+        guard show != showingTab else { return }
+        if show {
+            for canvas in subviews { canvas.isHidden = true }
+            picture.layer?.contents = nil
+            animation.layer?.contents = nil
+            let tab = EdgeTab(frame: CGRect(origin: .zero, size: PicturePlacement.tab))
+            tab.wantsLayer = true
+            tab.setAccessibilityElement(false)
+            addSubview(tab)
+            edgeTab = tab
+        } else {
+            edgeTab?.removeFromSuperview()
+            edgeTab = nil
+            for canvas in subviews { canvas.isHidden = false }
+        }
     }
 
     // 墙屏、码头和浮框只占各自的区域。速度变化不再重绘六块工位牌。
@@ -210,6 +232,11 @@ final class StudioView: NSView {
 
     func repaint(background: Bool = false) {
         guard displayActive else { return }
+        if let edgeTab {
+            edgeTab.update(scene, visible: visible)
+            syncBoards()
+            return
+        }
         if background {
             picture.needsDisplay = true
             clockFace.update(scene)
@@ -248,9 +275,11 @@ final class StudioView: NSView {
             panel.backgroundColor = .clear
             panel.hasShadow = false
             panel.acceptsMouseMovedEvents = true
-            panel.collectionBehavior = [.ignoresCycle, .fullScreenNone]
             panel.contentView = BoardView(studio: self, kind: kind)
         }
+        let behavior: NSWindow.CollectionBehavior = [.ignoresCycle,
+            window.collectionBehavior.contains(.fullScreenAuxiliary) ? .fullScreenAuxiliary : .fullScreenNone]
+        if panel.collectionBehavior != behavior { panel.collectionBehavior = behavior }
         panel.ignoresMouseEvents = window.ignoresMouseEvents
         if panel.level != window.level { panel.level = window.level }
         if panel.frame != rect { panel.setFrame(rect, display: false) }
@@ -265,6 +294,10 @@ final class StudioView: NSView {
         scene.update(snapshot, at: date)
         setAccessibilityValue("\(snapshot.running) 工作中，\(snapshot.waiting) 待确认，\(snapshot.count(.failure)) 异常")
         guard displayActive else { return }
+        if let edgeTab {
+            edgeTab.update(scene, visible: visible)
+            return
+        }
         guard visible else {
             // The parent may be covered while its pinned cards are still visible.
             if resetPanel != nil || monitorPanel != nil { syncBoards() }
@@ -282,6 +315,10 @@ final class StudioView: NSView {
     func advanceClock(_ date: Date) {
         let lighting = scene.lighting
         let changed = scene.advanceClock(date)
+        if let edgeTab {
+            if lighting != scene.lighting { edgeTab.update(scene, visible: visible) }
+            return
+        }
         if changed || lighting != scene.lighting {
             if visible { repaint(background: lighting != scene.lighting) } else if displayActive { syncBoards() }
         } else if displayActive && scene.options.showAverage && monitorPanel?.occlusionState.contains(.visible) == true {
@@ -296,7 +333,10 @@ final class StudioView: NSView {
     func scheduleAnimation() {
         tickTimer?.invalidate()
         tickTimer = nil
-        if !visible { scene.releaseDrawingCaches() }
+        if !visible || showingTab {
+            scene.releaseDrawingCaches()
+            edgeTab?.update(scene, visible: visible)
+        }
         guard displayActive else { return }
         if visible { repaint(background: true) } else { syncBoards() }
         guard shouldAnimate else { return }
@@ -305,7 +345,7 @@ final class StudioView: NSView {
     }
 
     private func updateFrameRate() {
-        let interval = scene.fastMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled ? 0.1 : 0.2
+        let interval = !scene.layout.miniature && scene.fastMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled ? 0.1 : 0.2
         guard tickTimer?.timeInterval != interval else { return }
         tickTimer?.invalidate()
         let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
@@ -346,6 +386,11 @@ final class StudioView: NSView {
     override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
 
     override func mouseMoved(with event: NSEvent) {
+        if start == nil { pictureHover.pointer(inside: true) }
+        if scene.layout.miniature {
+            NSCursor.openHand.set()
+            return
+        }
         let point = location(event)
         let target = scene.target(point)
         scene.pointer = point
@@ -360,11 +405,17 @@ final class StudioView: NSView {
     }
 
     override func mouseExited(with event: NSEvent) {
+        if start == nil { pictureHover.pointer(inside: false) }
+        if scene.layout.miniature {
+            NSCursor.arrow.set()
+            return
+        }
         // 在挂钟和子窗口之间移动会先收到一次退出，不能在进入图钉前收起。
         let point = location(event)
         if (scene.showsResets && scene.resetCard.hit(point, visible: true) != nil)
             || (scene.showsMonitor && scene.monitorCard.hit(point, visible: true) != nil) {
             mouseMoved(with: event)
+            checkPicturePointer()
             return
         }
         NSCursor.arrow.set()
@@ -379,7 +430,9 @@ final class StudioView: NSView {
             rightMouseDown(with: event)
             return
         }
+        if pictureZoom != nil && !pictureHover.expanded { pictureHover.setExpanded(true) }
         start = (NSEvent.mouseLocation, window.frame.origin)
+        pictureHover.cancel()
         dragged = false
     }
 
@@ -398,12 +451,28 @@ final class StudioView: NSView {
     override func mouseUp(with event: NSEvent) {
         guard start != nil else { return }
         start = nil
-        mouseMoved(with: event)
         if dragged {
             onMove?()
+            if !pictureHover.enabled { mouseMoved(with: event) }
+            if pictureHover.expanded { checkPicturePointer() }
             return
         }
+        if scene.layout.miniature {
+            pictureHover.setExpanded(true)
+            return
+        }
+        mouseMoved(with: event)
         action?(scene.target(location(event)))
+    }
+
+    func checkPicturePointer() {
+        guard pictureHover.enabled, start == nil else { return }
+        let mouse = NSEvent.mouseLocation
+        let inside = [window, monitorPanel, resetPanel].contains { panel in
+            guard let panel, panel.isVisible else { return false }
+            return panel.frame.contains(mouse)
+        }
+        pictureHover.pointer(inside: inside)
     }
 
     override func rightMouseDown(with event: NSEvent) {
